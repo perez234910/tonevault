@@ -94,6 +94,7 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
     submitting.current = true;
     setBusy(true);
     setSubmissionError("");
+    let orderSaved = false;
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -125,14 +126,17 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
         setSubmissionError(result.error ?? "Unable to place order.");
         return;
       }
+      orderSaved = true;
       // Keep any units added while this order was saving.
       removePurchasedQuantity(item.id, item.quantity);
       router.push(`/confirmation/${encodeURIComponent(result.data.order.id)}`);
     } catch {
       setSubmissionError("We could not verify the result. An order may have been saved. Check your connection before retrying.");
     } finally {
-      submitting.current = false;
-      setBusy(false);
+      if (!orderSaved) {
+        submitting.current = false;
+        setBusy(false);
+      }
     }
   }
 

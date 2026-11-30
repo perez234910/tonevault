@@ -8,7 +8,8 @@ export async function placeCheckoutOrder(input: unknown, buyerId: string | null,
   if (isCatalogPreview()) return { ok: false, code: "FORBIDDEN", error: "Sample preview is read-only." };
   const parsed = checkoutOrderSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, code: "VALIDATION_ERROR", error: "Check your customer and simulated payment details.",
+    return { ok: false, code: "VALIDATION_ERROR", error: parsed.error.issues.some(issue => issue.path[0] === "quantity")
+      ? "Quantity must be a positive whole number." : "Check your customer and simulated payment details.",
       issues: parsed.error.issues.map(issue => ({ path: issue.path.join("."), message: issue.message })) };
   }
   const { customer, product_id, quantity, payment_method, verification_option } = parsed.data;
