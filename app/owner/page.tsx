@@ -26,6 +26,10 @@ export default function OwnerPage() {
             Orders <Icon name="arrow" size={13} />
           </a>
 
+          <Link href="/owner/inspections">
+            Inspections <Icon name="arrow" size={13} />
+          </Link>
+
           <Link href="/browse">
             Storefront <Icon name="arrow" size={13} />
           </Link>

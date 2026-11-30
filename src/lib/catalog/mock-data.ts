@@ -1,5 +1,7 @@
 import type { Product, PublicSeller } from "../../types";
 import type { ProductFilters } from "../validators/catalog";
+import { SAMPLE_INSPECTIONS } from "../inspection/dev-fixtures";
+import type { ProductInspectionFields } from "../inspection/types";
 
 /** Fictional local fixtures, never database records or real inspection evidence. */
 export const previewSeller: PublicSeller = {
@@ -21,7 +23,13 @@ const guitars: GuitarFixture[] = [
   { brand: "Gibson", model: "SG Standard", year: 1961, finish: "Cherry", price: 420000, verification_status: "Remote Verified", tonevault_score: null, stock: 0, condition_notes: "Sample sold-out listing for testing unavailable actions. No real sale has occurred." },
 ];
 
-export const previewProducts: Product[] = guitars.map((guitar, index) => ({
+/** Fictional sample inspections on two listings (ES-335, PRS) so each report state can be reviewed locally. */
+const sampleInspections: Record<number, ProductInspectionFields["latest_inspection"]> = {
+  3: SAMPLE_INSPECTIONS.inspected,
+  4: SAMPLE_INSPECTIONS.refused,
+};
+
+export const previewProducts: (Product & ProductInspectionFields)[] = guitars.map((guitar, index) => ({
   ...guitar,
   id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
   seller_id: previewSeller.id,
@@ -30,6 +38,8 @@ export const previewProducts: Product[] = guitars.map((guitar, index) => ({
     ? ["/preview/guitar-6.jpg", "/preview/guitar-6-detail.jpg"]
     : ["/preview/guitar-7.jpg", "/preview/guitar-7-detail.jpg"],
   created_at: "2026-11-08T00:00:00Z",
+  latest_inspection: sampleInspections[index] ?? null,
+  score_source: sampleInspections[index] ? "inspection" : guitar.tonevault_score == null ? null : "legacy",
 }));
 
 function keyword(value: string) {

@@ -151,3 +151,4 @@ Sample mode does not display owner metrics or sample sales figures.
 | `/checkout` | Four-step guest or account checkout |
 | `/confirmation` and `/confirmation/:id` | Order lookup and protected confirmation |
 | `/owner` | Implemented — Member 5; administrator sign-in, saved orders and owner metrics; sample mode displays a read-only notice |
+| `/owner/inspections` and `/owner/inspections/:id` | Finals — Member 2; admin-only inspection list and rubric form. Submission needs the provisional inspection API in issue #50; see [inspection-frontend.md](inspection-frontend.md) |
