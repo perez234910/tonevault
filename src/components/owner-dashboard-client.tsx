@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 
@@ -58,6 +57,7 @@ type MetricsResponse = {
 
 export function OwnerDashboardClient() {
   const [session, setSession] = useState<Session | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -66,166 +66,278 @@ export function OwnerDashboardClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const [metrics, setMetrics] = useState<OwnerMetrics | null>(null);
+  // Keep public demo figures and private administrator figures separate.
+  const [demoMetrics, setDemoMetrics] = useState<OwnerMetrics | null>(null);
+  const [adminMetrics, setAdminMetrics] = useState<OwnerMetrics | null>(null);
+
   const [orders, setOrders] = useState<OwnerOrderRow[]>([]);
 
   const [metricsError, setMetricsError] = useState("");
   const [ordersError, setOrdersError] = useState("");
   const [loginError, setLoginError] = useState("");
 
+  // These counters invalidate requests from previous sessions.
+  const sessionVersion = useRef(0);
+  const metricsRequestVersion = useRef(0);
+  const ordersRequestVersion = useRef(0);
+
   const browserClient = getBrowserSupabase();
 
-  const loadMetrics = useCallback(async (token?: string) => {
-    setMetricsLoading(true);
-    setMetricsError("");
+  // Only the verified administrator can see live metrics.
+  const metrics = isAdmin ? adminMetrics : demoMetrics;
 
-    try {
-      const response = await fetch(
-        token ? "/api/metrics" : "/api/public/metrics",
-        {
-          headers: token
-            ? { Authorization: `Bearer ${token}` }
-            : undefined,
+  const loadMetrics = useCallback(
+    async (
+      mode: "admin" | "demo",
+      token: string | undefined,
+      expectedSessionVersion: number,
+    ) => {
+      const requestVersion = ++metricsRequestVersion.current;
+
+      setMetricsLoading(true);
+      setMetricsError("");
+
+      try {
+        const response = await fetch(
+          mode === "admin" ? "/api/metrics" : "/api/public/metrics",
+          {
+            headers:
+              mode === "admin" && token
+                ? { Authorization: `Bearer ${token}` }
+                : undefined,
+            cache: "no-store",
+          },
+        );
+
+        const data = (await response.json()) as MetricsResponse;
+
+        if (!response.ok || !data.ok || !data.metrics) {
+          throw new Error(
+            data.error ?? "Unable to load business overview.",
+          );
+        }
+
+        // Ignore responses from an old request or previous login session.
+        if (
+          requestVersion !== metricsRequestVersion.current ||
+          expectedSessionVersion !== sessionVersion.current
+        ) {
+          return;
+        }
+
+        if (mode === "admin") {
+          setAdminMetrics(data.metrics);
+        } else {
+          setDemoMetrics(data.metrics);
+        }
+      } catch (error) {
+        if (
+          requestVersion !== metricsRequestVersion.current ||
+          expectedSessionVersion !== sessionVersion.current
+        ) {
+          return;
+        }
+
+        if (mode === "admin") {
+          setAdminMetrics(null);
+        } else {
+          setDemoMetrics(null);
+        }
+
+        setMetricsError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load business overview.",
+        );
+      } finally {
+        if (
+          requestVersion === metricsRequestVersion.current &&
+          expectedSessionVersion === sessionVersion.current
+        ) {
+          setMetricsLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  const loadOrders = useCallback(
+    async (token: string, expectedSessionVersion: number) => {
+      const requestVersion = ++ordersRequestVersion.current;
+
+      setOrdersLoading(true);
+      setOrdersError("");
+
+      try {
+        const response = await fetch("/api/orders", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
           cache: "no-store",
-        },
-      );
+        });
 
-      const data = (await response.json()) as MetricsResponse;
+        const data = (await response.json()) as OrdersResponse;
 
-      if (!response.ok || !data.ok || !data.metrics) {
-        throw new Error(data.error ?? "Unable to load business overview.");
+        if (!response.ok || !data.ok) {
+          throw new Error(
+            data.error ?? "Unable to retrieve recent orders.",
+          );
+        }
+
+        if (
+          requestVersion !== ordersRequestVersion.current ||
+          expectedSessionVersion !== sessionVersion.current
+        ) {
+          return;
+        }
+
+        const mappedOrders: OwnerOrderRow[] = (data.orders ?? []).map(
+          (order) => ({
+            id: order.id,
+            quantity: order.quantity,
+            total_amount: order.total_amount,
+            escrow_status: order.escrow_status,
+            instrument: order.product
+              ? `${order.product.brand} ${order.product.model}`
+              : "Unavailable",
+          }),
+        );
+
+        setOrders(mappedOrders);
+      } catch (error) {
+        if (
+          requestVersion !== ordersRequestVersion.current ||
+          expectedSessionVersion !== sessionVersion.current
+        ) {
+          return;
+        }
+
+        setOrders([]);
+        setOrdersError(
+          error instanceof Error
+            ? error.message
+            : "Unable to retrieve recent orders.",
+        );
+      } finally {
+        if (
+          requestVersion === ordersRequestVersion.current &&
+          expectedSessionVersion === sessionVersion.current
+        ) {
+          setOrdersLoading(false);
+        }
       }
-
-      setMetrics(data.metrics);
-    } catch (error) {
-      setMetrics(null);
-      setMetricsError(
-        error instanceof Error
-          ? error.message
-          : "Unable to load business overview.",
-      );
-    } finally {
-      setMetricsLoading(false);
-    }
-  }, []);
-
-  const loadOrders = useCallback(async (token: string) => {
-    setOrdersLoading(true);
-    setOrdersError("");
-
-    try {
-      const response = await fetch("/api/orders", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        cache: "no-store",
-      });
-
-      const data = (await response.json()) as OrdersResponse;
-
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error ?? "Unable to retrieve recent orders.");
-      }
-
-      const mappedOrders: OwnerOrderRow[] = (data.orders ?? []).map(
-        (order) => ({
-          id: order.id,
-          quantity: order.quantity,
-          total_amount: order.total_amount,
-          escrow_status: order.escrow_status,
-          instrument: order.product
-            ? `${order.product.brand} ${order.product.model}`
-            : "Unavailable",
-        }),
-      );
-
-      setOrders(mappedOrders);
-    } catch (error) {
-      setOrders([]);
-      setOrdersError(
-        error instanceof Error
-          ? error.message
-          : "Unable to retrieve recent orders.",
-      );
-    } finally {
-      setOrdersLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
 
     if (!browserClient) {
-      async function initializePublicMetrics() {
-        await loadMetrics();
+      const version = ++sessionVersion.current;
 
-        if (active) {
-          setInitializing(false);
-        }
-      }
+      void loadMetrics("demo", undefined, version);
 
-      void initializePublicMetrics();
+      setInitializing(false);
 
       return () => {
         active = false;
+        sessionVersion.current++;
+        metricsRequestVersion.current++;
+        ordersRequestVersion.current++;
       };
     }
 
     const authenticatedClient = browserClient;
 
-    const {
-      data: { subscription },
-    } = authenticatedClient.auth.onAuthStateChange((event, nextSession) => {
+    async function handleSessionChange(nextSession: Session | null) {
       if (!active) return;
 
+      const version = ++sessionVersion.current;
+
       setSession(nextSession);
+      setIsAdmin(false);
 
-      if (nextSession) {
-        void loadMetrics(nextSession.access_token);
+      // Clear private information immediately when the session changes.
+      setAdminMetrics(null);
+      setOrders([]);
+      setOrdersError("");
+
+      if (!nextSession) {
+        void loadMetrics("demo", undefined, version);
+        return;
       }
 
-      if (
-        nextSession &&
-        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
-      ) {
-        void loadOrders(nextSession.access_token);
-      }
+      try {
+        // A signed-in buyer is not automatically an administrator.
+        const { data: adminStatus, error } =
+          await authenticatedClient.rpc("is_admin", {});
 
-      if (event === "SIGNED_OUT") {
-        setMetrics(null);
-        setOrders([]);
-        setOrdersError("");
-        void loadMetrics();
+        if (!active || version !== sessionVersion.current) return;
+
+        if (error || adminStatus !== true) {
+          setIsAdmin(false);
+          void loadMetrics("demo", undefined, version);
+          return;
+        }
+
+        setIsAdmin(true);
+
+        void loadMetrics(
+          "admin",
+          nextSession.access_token,
+          version,
+        );
+
+        void loadOrders(nextSession.access_token, version);
+      } catch {
+        if (!active || version !== sessionVersion.current) return;
+
+        setIsAdmin(false);
+        void loadMetrics("demo", undefined, version);
       }
-    });
+    }
+
+    const {
+      data: { subscription },
+    } = authenticatedClient.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        if (!active) return;
+        void handleSessionChange(nextSession);
+      },
+    );
 
     async function initializeSession() {
-      try {
-        const { data, error } = await authenticatedClient.auth.getSession();
+      const versionBeforeCheck = sessionVersion.current;
 
-        if (!active) return;
+      try {
+        const { data, error } =
+          await authenticatedClient.auth.getSession();
+
+        if (!active || versionBeforeCheck !== sessionVersion.current) {
+          return;
+        }
 
         if (error) {
           setLoginError(error.message);
         }
 
-        if (data.session) {
-          setSession(data.session);
-          void loadMetrics(data.session.access_token);
-          void loadOrders(data.session.access_token);
-        } else {
-          void loadMetrics();
-        }
+        await handleSessionChange(data.session);
       } catch (error) {
-        if (active) {
-          setLoginError(
-            error instanceof Error
-              ? error.message
-              : "Unable to check administrator session.",
-          );
-
-          void loadMetrics();
+        if (!active || versionBeforeCheck !== sessionVersion.current) {
+          return;
         }
+
+        setLoginError(
+          error instanceof Error
+            ? error.message
+            : "Unable to check administrator session.",
+        );
+
+        const version = ++sessionVersion.current;
+        setSession(null);
+        setIsAdmin(false);
+        void loadMetrics("demo", undefined, version);
       } finally {
         if (active) {
           setInitializing(false);
@@ -237,6 +349,9 @@ export function OwnerDashboardClient() {
 
     return () => {
       active = false;
+      sessionVersion.current++;
+      metricsRequestVersion.current++;
+      ordersRequestVersion.current++;
       subscription.unsubscribe();
     };
   }, [browserClient, loadMetrics, loadOrders]);
@@ -288,10 +403,16 @@ export function OwnerDashboardClient() {
   }
 
   async function handleRefresh() {
-    await loadMetrics(session?.access_token);
+    const version = sessionVersion.current;
 
-    if (session) {
-      await loadOrders(session.access_token);
+    if (isAdmin && session) {
+      await loadMetrics("admin", session.access_token, version);
+
+      if (version === sessionVersion.current) {
+        await loadOrders(session.access_token, version);
+      }
+    } else {
+      await loadMetrics("demo", undefined, version);
     }
   }
 
@@ -375,7 +496,9 @@ export function OwnerDashboardClient() {
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted">
-          {session ? "Administrator dashboard" : "Public business overview"}
+          {isAdmin
+            ? "Administrator dashboard"
+            : "Public business overview"}
         </p>
 
         <div className="flex gap-3">
@@ -406,7 +529,7 @@ export function OwnerDashboardClient() {
         </h2>
 
         <p className="mb-6 text-sm text-muted">
-          {session
+          {isAdmin
             ? "Live business metrics — administrator view"
             : "Demo data — illustrative figures, not actual marketplace sales"}
         </p>
@@ -416,7 +539,13 @@ export function OwnerDashboardClient() {
             <p>{metricsError}</p>
             <button
               type="button"
-              onClick={() => void loadMetrics(session?.access_token)}
+              onClick={() =>
+                void loadMetrics(
+                  isAdmin ? "admin" : "demo",
+                  isAdmin ? session?.access_token : undefined,
+                  sessionVersion.current,
+                )
+              }
               className="ui-link mt-3"
             >
               Try again
@@ -437,7 +566,7 @@ export function OwnerDashboardClient() {
         </dl>
       </section>
 
-      {session && (
+      {isAdmin && (
         <section
           className="mt-12"
           aria-labelledby="owner-low-stock-heading"
@@ -480,7 +609,7 @@ export function OwnerDashboardClient() {
         </section>
       )}
 
-      {!session ? (
+      {!isAdmin ? (
         <section
           className="mt-12 max-w-md"
           aria-labelledby="owner-login-heading"
@@ -494,6 +623,14 @@ export function OwnerDashboardClient() {
             with an administrator account to view live business metrics,
             private recent order records, and detailed inventory information.
           </p>
+
+          {session && (
+            <p role="status" className="mt-4 text-sm text-muted">
+              You are signed in with a non-administrator account. Demo
+              figures remain visible; administrator access is required for
+              live business information.
+            </p>
+          )}
 
           {!browserClient ? (
             <p role="status" className="owner-access-note mt-5">
@@ -523,7 +660,10 @@ export function OwnerDashboardClient() {
               </div>
 
               <div>
-                <label htmlFor="owner-password" className="mb-2 block text-sm">
+                <label
+                  htmlFor="owner-password"
+                  className="mb-2 block text-sm"
+                >
                   Password
                 </label>
                 <input
@@ -568,7 +708,14 @@ export function OwnerDashboardClient() {
               <p>{ordersError}</p>
               <button
                 type="button"
-                onClick={() => void loadOrders(session.access_token)}
+                onClick={() => {
+                  if (session) {
+                    void loadOrders(
+                      session.access_token,
+                      sessionVersion.current,
+                    );
+                  }
+                }}
                 className="ui-link mt-3"
               >
                 Try again
