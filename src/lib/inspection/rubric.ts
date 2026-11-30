@@ -1,10 +1,10 @@
 /**
- * ToneVault Inspection Rubric V1.0, as agreed by the team. Display copy only:
- * the server calculates and saves every score (see issue #50). Weights and
- * ratings must not change here without a team decision; if Member 4 publishes a
- * shared server rubric module, import these values from it instead.
+ * ToneVault inspection display copy. The form and server share the scoring
+ * rules in rules.ts. The server calculates the published score (see issue #50).
  */
-export const RUBRIC_VERSION = "1.0";
+import { INSPECTION_CRITERIA_RULES, type CriterionField } from "./rules";
+
+export { CRITERION_FIELDS, RUBRIC_VERSION, type CriterionField } from "./rules";
 
 export const INSPECTION_RATINGS = [
   { value: 4, label: "Excellent" },
@@ -15,21 +15,6 @@ export const INSPECTION_RATINGS = [
 ] as const;
 
 export type InspectionRating = (typeof INSPECTION_RATINGS)[number]["value"];
-
-export const CRITERION_FIELDS = [
-  "originality",
-  "structural_integrity",
-  "neck_condition",
-  "fret_condition",
-  "playability",
-  "electronics",
-  "hardware",
-  "finish_wear",
-  "dents_and_chips",
-  "cleanliness",
-] as const;
-
-export type CriterionField = (typeof CRITERION_FIELDS)[number];
 
 export type InspectionGroup = { id: string; label: string; fields: readonly CriterionField[] };
 
@@ -51,9 +36,9 @@ export type InspectionCriterion = {
   ratings: Record<InspectionRating, string>;
 };
 
-export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
-  {
-    field: "originality", label: "Original components and finish", weight: 20,
+const CRITERION_COPY = {
+  originality: {
+    label: "Original components and finish",
     assesses: "Pickups, pots, hardware, plastics and finish compared with factory specification.",
     ratings: {
       4: "All components and the finish are original. No replaced parts or refinish.",
@@ -63,8 +48,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Refinished or heavily modified. Originality cannot be supported.",
     },
   },
-  {
-    field: "structural_integrity", label: "Body and structural integrity", weight: 15,
+  structural_integrity: {
+    label: "Body and structural integrity",
     assesses: "Body, neck joint and headstock for cracks, separations and repairs.",
     ratings: {
       4: "No cracks, repairs or separations. Body and joints are solid.",
@@ -74,8 +59,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Active structural damage. Not safe to string at pitch.",
     },
   },
-  {
-    field: "neck_condition", label: "Neck alignment and truss rod", weight: 10,
+  neck_condition: {
+    label: "Neck alignment and truss rod",
     assesses: "Relief, twist and truss rod adjustment range.",
     ratings: {
       4: "Straight neck. Relief adjusts fully and the truss rod has room in both directions.",
@@ -85,8 +70,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "The truss rod does not work or the neck is unusable.",
     },
   },
-  {
-    field: "fret_condition", label: "Frets and fingerboard", weight: 10,
+  fret_condition: {
+    label: "Frets and fingerboard",
     assesses: "Fret height and wear, seating and fingerboard condition.",
     ratings: {
       4: "Even frets at full height. Clean, sound fingerboard.",
@@ -96,8 +81,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Frets unplayable, or the fingerboard is cracked or separating.",
     },
   },
-  {
-    field: "playability", label: "Action, intonation and fret buzz", weight: 10,
+  playability: {
+    label: "Action, intonation and fret buzz",
     assesses: "Action height, intonation at the 12th fret and buzz across the neck.",
     ratings: {
       4: "Low action, accurate intonation and no buzz anywhere on the neck.",
@@ -107,8 +92,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Cannot be played in tune.",
     },
   },
-  {
-    field: "electronics", label: "Electronics and functionality", weight: 15,
+  electronics: {
+    label: "Electronics and functionality",
     assesses: "Pickups, switching, controls, jack and wiring under amplification.",
     ratings: {
       4: "All pickups, controls and the jack work quietly.",
@@ -118,8 +103,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "No output, or the wiring is unsafe.",
     },
   },
-  {
-    field: "hardware", label: "Tuners, bridge and hardware", weight: 5,
+  hardware: {
+    label: "Tuners, bridge and hardware",
     assesses: "Tuners, bridge, saddles, tremolo and strap hardware.",
     ratings: {
       4: "All hardware works smoothly with no corrosion.",
@@ -129,8 +114,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Hardware failure prevents stringing or tuning.",
     },
   },
-  {
-    field: "finish_wear", label: "Scratches and finish wear", weight: 5,
+  finish_wear: {
+    label: "Scratches and finish wear",
     assesses: "Scratches, checking and wear across the finish.",
     ratings: {
       4: "Near-mint finish. Faint marks visible only under direct light.",
@@ -140,8 +125,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Finish largely worn away or flaking.",
     },
   },
-  {
-    field: "dents_and_chips", label: "Dents, chips and buckle rash", weight: 5,
+  dents_and_chips: {
+    label: "Dents, chips and buckle rash",
     assesses: "Impact damage on the body, edges, back and headstock.",
     ratings: {
       4: "No dents or chips.",
@@ -151,8 +136,8 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Damage that breaks the finish and the wood edges.",
     },
   },
-  {
-    field: "cleanliness", label: "Cleanliness and surface corrosion", weight: 5,
+  cleanliness: {
+    label: "Cleanliness and surface corrosion",
     assesses: "Grime, residue and corrosion on wood and metal parts.",
     ratings: {
       4: "Clean throughout. No corrosion.",
@@ -162,7 +147,10 @@ export const INSPECTION_CRITERIA: readonly InspectionCriterion[] = [
       0: "Corrosion or contamination that requires replacing parts.",
     },
   },
-];
+} satisfies Record<CriterionField, Omit<InspectionCriterion, "field" | "weight">>;
+
+export const INSPECTION_CRITERIA: readonly InspectionCriterion[] =
+  INSPECTION_CRITERIA_RULES.map((rule) => ({ ...rule, ...CRITERION_COPY[rule.field] }));
 
 export const AUTHENTICITY_OPTIONS = [
   { value: "supported", label: "Supported", description: "Serial, construction and components are consistent with the stated make, model and year." },
