@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --import tsx --test $(find tests -maxdepth 1 -name \"*.test.ts\" ! -name \"owner-api.test.ts\" ! -name \"owner-auth.test.ts\" | sort) && node --conditions=react-server --import tsx --test tests/owner-api.test.ts tests/owner-auth.test.ts",
+    "test": "node --import tsx --test $(find tests -maxdepth 1 -name \"*.test.ts\" ! -name \"owner-api.test.ts\" ! -name \"owner-auth.test.ts\" ! -name \"public-owner-metrics.test.ts\" | sort) && node --conditions=react-server --import tsx --test tests/owner-api.test.ts tests/owner-auth.test.ts tests/public-owner-metrics.test.ts",
     "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
