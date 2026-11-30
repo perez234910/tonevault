@@ -100,6 +100,7 @@ Architecture: `Browser Browse → own JSON API → catalog validation/queries �
 - Import [Postman collection](docs/postman_collection.json), set the actual `baseUrl` and authorized test buyer. Read stock-consuming POST guidance first. Localhost cannot substitute for deployed course evidence.
 - [Business documentation](docs/business.md): GC1 traceability and customer funnel (Member 2, approved 8 November 2026); revenue rules and examples (Member 4) and dashboard metric decisions (Member 5) remain pending in this branch.
 - [Member 2 handoff](docs/member2-handoff.md) identifies PRs, dependencies and validation limits.
+- [Inspection frontend](docs/inspection-frontend.md) (Finals): inspector screens, the customer inspection report, development-fixture rules and the defense script. The backend contract is pending in issue #50.
 - [AI-USAGE.md](AI-USAGE.md) records actual assistance and verification; disclose scope on every assisted PR.
 
 ## Changes since GC1

@@ -6,22 +6,13 @@ import { ProductGallery } from "@/src/components/product-gallery";
 import { PurchaseBar } from "@/src/components/purchase-bar";
 import { ScoreBadge, VerificationBadge } from "@/src/components/verification-badge";
 import { instrumentTitle } from "@/src/lib/format";
-import { fetchProductDetail, ProductLoadError } from "@/src/lib/product-detail-client";
+import { fetchProductDetail, ProductLoadError, type ProductDetailWithInspection } from "@/src/lib/product-detail-client";
+import { InspectionReport } from "@/src/components/inspection-report";
+import { scoreSource } from "@/src/lib/inspection/report";
 import { Icon } from "./ui/icon";
 import { productPhotography } from "@/src/lib/catalog-photography";
-import type { ProductDetail as ProductData } from "@/src/types";
 
-function inspectionCopy(level: "none" | "remote" | "in_person") {
-  if (level === "in_person") {
-    return "Inspected in person by ToneVault. Serial, construction, electronics, and finish originality are on file.";
-  }
-  if (level === "remote") {
-    return "Remote verification complete: photos, serial, and provenance packet reviewed. In-person grading not yet performed.";
-  }
-  return "Seller-submitted listing. ToneVault has not completed remote or in-person verification.";
-}
-
-type DetailState = { key: string; product?: ProductData; error?: string; missing?: boolean };
+type DetailState = { key: string; product?: ProductDetailWithInspection; error?: string; missing?: boolean };
 
 export function ProductDetailView({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0);
@@ -72,7 +63,7 @@ export function ProductDetailView({ id }: { id: string }) {
           <p className="mt-2 text-muted">{product.finish ?? "Finish not recorded"}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <VerificationBadge status={product.verification_status} />
-            <ScoreBadge score={product.tonevault_score} />
+            <ScoreBadge score={product.tonevault_score} source={scoreSource(product)} />
           </div>
         </div>
 
@@ -90,21 +81,14 @@ export function ProductDetailView({ id }: { id: string }) {
           </dl>
         </section>
 
-        <section className="detail-section">
-          <h2 className="text-base">Verification documentation</h2>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            {inspectionCopy(product.inspection.inspection_level)}
-          </p>
-          {product.condition_notes ? (
+        <InspectionReport product={product} />
+
+        {product.condition_notes ? (
+          <section className="detail-section">
+            <h2 className="text-base">Listing condition notes</h2>
             <p className="mt-3 text-sm leading-6 text-foreground">{product.condition_notes}</p>
-          ) : null}
-          <p className="mt-4 text-xs text-accent">
-            ToneVault Score{" "}
-            {product.inspection.tonevault_score == null
-              ? "pending"
-              : `${product.inspection.tonevault_score} / ${product.inspection.score_scale}`}
-          </p>
-        </section>
+          </section>
+        ) : null}
 
         <section className="detail-section">
           <h2 className="text-base">Seller</h2>
