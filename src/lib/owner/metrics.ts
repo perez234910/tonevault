@@ -1,28 +1,24 @@
-
 import type { Order, Product } from "@/src/types";
 
 // Provisional threshold: listings with 2 or fewer units are considered low-stock.
 // Confirm this threshold with the group before final deployment.
+
 export const DEFAULT_LOW_STOCK_THRESHOLD = 2;
 
 export type OwnerMetrics = {
   totalOrders: number;
   totalOrderValue: number;
   averageOrderValue: number;
-
   // Sum of the platform revenue saved with each order.
   platformRevenue: number;
   revenueStatus: "available";
-
   // Includes every guitar tied for the highest quantity sold.
   topSellingItems: {
     productId: string;
     name: string;
     quantitySold: number;
   }[];
-
   lowStockThreshold: number;
-
   lowStockItems: {
     id: string;
     name: string;
@@ -30,9 +26,19 @@ export type OwnerMetrics = {
   }[];
 };
 
+type OwnerMetricOrder = Pick<
+  Order,
+  "product_id" | "quantity" | "total_amount" | "platform_revenue_amount"
+>;
+
+type OwnerMetricProduct = Pick<
+  Product,
+  "id" | "brand" | "model" | "stock" | "status"
+>;
+
 export function calculateOwnerMetrics(
-  orders: Order[],
-  products: Product[],
+  orders: OwnerMetricOrder[],
+  products: OwnerMetricProduct[],
   lowStockThreshold = DEFAULT_LOW_STOCK_THRESHOLD,
 ): OwnerMetrics {
   const threshold = Number.isFinite(lowStockThreshold)
@@ -45,11 +51,10 @@ export function calculateOwnerMetrics(
   // 2. Total value of saved orders.
   const totalOrderValue = orders.reduce((sum, order) => {
     const amount = Number(order.total_amount);
-
     return sum + (Number.isFinite(amount) ? amount : 0);
   }, 0);
 
-  // 3. Total platform revenue from saved M4 order snapshots.
+  // 3. Total platform revenue from saved order snapshots.
   const platformRevenue = orders.reduce((sum, order) => {
     const amount = Number(order.platform_revenue_amount);
     return sum + (Number.isFinite(amount) ? amount : 0);
@@ -66,7 +71,7 @@ export function calculateOwnerMetrics(
     products.map((product) => [product.id, product]),
   );
 
-  // 4. Calculate units sold for each product.
+  // 5. Calculate units sold for each product.
   const quantitiesByProduct = new Map<string, number>();
 
   for (const order of orders) {
@@ -86,9 +91,7 @@ export function calculateOwnerMetrics(
   }
 
   // Rank products by quantity sold, highest first.
-  const rankedProducts = Array.from(
-    quantitiesByProduct.entries(),
-  )
+  const rankedProducts = Array.from(quantitiesByProduct.entries())
     .map(([productId, quantitySold]) => {
       const product = productMap.get(productId);
 
@@ -116,7 +119,7 @@ export function calculateOwnerMetrics(
           (product) => product.quantitySold === highestQuantitySold,
         );
 
-  // 5. Find available listings at or below the low-stock threshold.
+  // 6. Find available listings at or below the low-stock threshold.
   const lowStockItems = products
     .filter((product) => {
       const stock = Number(product.stock);
@@ -137,10 +140,8 @@ export function calculateOwnerMetrics(
     totalOrders,
     totalOrderValue,
     averageOrderValue,
-
     platformRevenue,
     revenueStatus: "available",
-
     topSellingItems,
     lowStockThreshold: threshold,
     lowStockItems,
