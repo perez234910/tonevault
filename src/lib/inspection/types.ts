@@ -47,6 +47,29 @@ export type InspectionSubmission = {
   public_notes: string | null;
 };
 
+/** Database row for public.inspections (Member 1). */
+export type InspectionRecordRow = {
+  id: string;
+  product_id: string;
+  inspector_id: string;
+  originality: number;
+  structural_integrity: number;
+  neck_condition: number;
+  fret_condition: number;
+  playability: number;
+  electronics: number;
+  hardware: number;
+  finish_wear: number;
+  dents_and_chips: number;
+  cleanliness: number;
+  authenticity: Authenticity;
+  public_notes: string | null;
+  condition_score: number;
+  published_score: number | null;
+  rubric_version: string;
+  inspected_at: string;
+};
+
 /** Inspection fields the catalog API may add to products (issue #50 §4). */
 export type ProductInspectionFields = {
   score_source?: ScoreSource | null;
