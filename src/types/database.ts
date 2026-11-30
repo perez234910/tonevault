@@ -1,3 +1,5 @@
+import type { Authenticity } from "@/src/lib/inspection/rubric";
+import type { InspectionRecordRow } from "@/src/lib/inspection/types";
 import type {
   EscrowStatus,
   CheckoutDetails,
@@ -47,6 +49,30 @@ export interface Database {
           },
         ];
       };
+      inspections: {
+        Row: InspectionRecordRow;
+        Insert: Omit<InspectionRecordRow, "id" | "inspected_at"> & {
+          id?: string;
+          inspected_at?: string;
+        };
+        Update: Partial<InspectionRecordRow>;
+        Relationships: [
+          {
+            foreignKeyName: "inspections_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inspections_inspector_id_fkey";
+            columns: ["inspector_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       order_checkout_details: {
         Row: CheckoutDetails;
         Insert: CheckoutDetails;
@@ -88,6 +114,25 @@ export interface Database {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
       };
+      record_inspection: {
+        Args: {
+          p_product_id: string;
+          p_originality: number;
+          p_structural_integrity: number;
+          p_neck_condition: number;
+          p_fret_condition: number;
+          p_playability: number;
+          p_electronics: number;
+          p_hardware: number;
+          p_finish_wear: number;
+          p_dents_and_chips: number;
+          p_cleanliness: number;
+          p_authenticity: Authenticity;
+          p_public_notes: string | null;
+          p_rubric_version: string;
+        };
+        Returns: Json;
+      };
       place_catalog_order: {
         Args: {
           p_product_id: string;
@@ -112,6 +157,7 @@ export interface Database {
       product_status: ProductStatus;
       escrow_status: EscrowStatus;
       verification_option: VerificationOption;
+      inspection_authenticity: Authenticity;
     };
     CompositeTypes: {
       [_ in never]: never;
