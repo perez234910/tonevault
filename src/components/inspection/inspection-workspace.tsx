@@ -9,7 +9,6 @@ import {
   INSPECTION_GROUPS,
   INSPECTION_RATINGS,
   PUBLIC_NOTES_MAX_LENGTH,
-  RUBRIC_VERSION,
   authenticityLabel,
   criterionFor,
   ratingLabel,
@@ -154,13 +153,11 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
         <h2 id="assess-heading" ref={headingRef} tabIndex={-1} className="text-2xl">Assess the instrument</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Rate all ten criteria. No rating is selected for you. The ToneVault Score is calculated by the server after you submit.</p>
         {submitError?.kind === "validation" ? <p role="alert" className="inspection-notice" data-tone="refused">{submitError.message}</p> : null}
-        {INSPECTION_GROUPS.map((group) => <section key={group.id} className="rubric-group" aria-labelledby={`group-${group.id}`}>
-          <h3 id={`group-${group.id}`} className="ui-eyebrow">{group.label}</h3>
+        {INSPECTION_GROUPS.map((group) => <div key={group.id} className="rubric-group">
           {group.fields.map((field) => <CriterionFieldset key={field} field={field} value={draft.ratings[field]} error={errors[`ratings.${field}`]} onChange={(rating) => setRating(field, rating)} />)}
-        </section>)}
-        <section className="rubric-group" aria-labelledby="group-authenticity">
-          <h3 id="group-authenticity" className="ui-eyebrow">Authenticity</h3>
-          <fieldset className="rubric-criterion" aria-describedby={`authenticity-assesses${errors.authenticity ? " authenticity-error" : ""}`}>
+        </div>)}
+        <div className="rubric-group">
+          <fieldset id="criterion-authenticity" className="rubric-criterion" aria-describedby={`authenticity-assesses${errors.authenticity ? " authenticity-error" : ""}`}>
             <legend>Authenticity assessment <span className="rubric-weight">Assessed separately from the score</span></legend>
             <p id="authenticity-assesses" className="rubric-assesses">Does the evidence support the stated make, model and year? A high condition score never verifies an instrument on its own.</p>
             <div className="rating-options" data-count="3">
@@ -173,9 +170,8 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
             {errors.authenticity ? <p id="authenticity-error" className="field-error">{errors.authenticity}</p> : null}
             {contradicted ? <p className="inspection-notice" data-tone="refused" role="note">Verification will be refused. Ratings are still recorded, but no ToneVault Score is published for this instrument.</p> : null}
           </fieldset>
-        </section>
-        <section className="rubric-group" aria-labelledby="group-notes">
-          <h3 id="group-notes" className="ui-eyebrow">Notes</h3>
+        </div>
+        <div className="rubric-group">
           <div className="checkout-field">
             <label htmlFor="inspection-public-notes">Public inspection notes (optional)</label>
             <textarea id="inspection-public-notes" className="ui-control inspection-notes" rows={4} maxLength={PUBLIC_NOTES_MAX_LENGTH + 200}
@@ -184,15 +180,14 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
             <p id="inspection-notes-hint" className="mt-2 text-xs text-muted">Shown on the listing. Do not include buyer or seller personal details. {draft.public_notes.trim().length} / {PUBLIC_NOTES_MAX_LENGTH}</p>
             {errors.public_notes ? <p id="inspection-notes-error" className="field-error">{errors.public_notes}</p> : null}
           </div>
-        </section>
+        </div>
         <div className="inspection-form-footer">
           <p className="text-sm text-muted" aria-live="polite">{count} of {CRITERION_FIELDS.length} criteria rated{draft.authenticity ? " · authenticity recorded" : ""}</p>
           <button type="submit" className="ui-button ui-button--primary">Review assessment</button>
         </div>
       </form>
       <aside className="inspection-progress" aria-label="Assessment progress">
-        <p className="ui-eyebrow">Rubric {RUBRIC_VERSION}</p>
-        <p className="mt-3 text-2xl"><span className="ui-number">{count}</span> of {CRITERION_FIELDS.length}</p>
+        <p className="text-2xl"><span className="ui-number">{count}</span> of {CRITERION_FIELDS.length}</p>
         <p className="text-xs text-muted">criteria rated</p>
         <ol className="inspection-checklist">
           {CRITERION_FIELDS.map((field) => {
@@ -202,7 +197,7 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
               <span>{rating !== undefined ? ratingLabel(rating) : "Not rated"}</span>
             </li>;
           })}
-          <li data-done={draft.authenticity ? "" : undefined}><a href="#group-authenticity">Authenticity</a><span>{draft.authenticity ? authenticityLabel(draft.authenticity) : "Not recorded"}</span></li>
+          <li data-done={draft.authenticity ? "" : undefined}><a href="#criterion-authenticity">Authenticity</a><span>{draft.authenticity ? authenticityLabel(draft.authenticity) : "Not recorded"}</span></li>
         </ol>
         <button type="button" className="ui-button ui-button--primary mt-6 w-full" onClick={review}>Review assessment</button>
       </aside>
@@ -273,8 +268,7 @@ function InstrumentHeader({ product, showRecord }: { product: ProductDetailWithI
         ? "The current score is a legacy listing score. This inspection will replace it."
         : "No ToneVault inspection on file.";
   return <header className="inspection-instrument-header">
-    <p className="ui-eyebrow">Instrument under inspection</p>
-    <h1 className="mt-3 text-3xl">{instrumentTitle(product)}</h1>
+    <h1 className="text-3xl">{instrumentTitle(product)}</h1>
     <p className="mt-2 text-sm text-muted">{product.finish ?? "Finish not recorded"} · {product.status === "sold" ? "Sold" : "Available"} · Vault ID {product.id.slice(0, 8)}…{product.id.slice(-4)}</p>
     {showRecord ? <>
       <div className="mt-4 flex flex-wrap items-center gap-4">

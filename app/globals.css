@@ -269,7 +269,6 @@ svg { flex-shrink: 0; }
 .inspection-steps li[aria-current="step"] span { border-color: var(--accent); color: var(--accent); }
 .inspection-grid { grid-template-columns: minmax(0,1fr) 280px; margin-top: 0; }
 .rubric-group { margin-top: 40px; container-type: inline-size; }
-.rubric-group > h3 { margin-bottom: 4px; }
 .rubric-criterion { border-top: 1px solid var(--line); padding: 22px 0 8px; scroll-margin-top: calc(var(--header-height) + 24px); }
 .rubric-criterion legend { float: left; width: 100%; font-size: 16px; letter-spacing: -.02em; }
 .rubric-criterion legend + * { clear: both; }
