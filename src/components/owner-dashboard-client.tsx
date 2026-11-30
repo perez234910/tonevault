@@ -4,15 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 
-import { getBrowserSupabase } from "@/src/lib/supabase-browser";
+import { OwnerOrders, type OwnerOrderRow, type OwnerOrdersState } from "@/src/components/owner-orders";
 import { formatPrice } from "@/src/lib/format";
-import type { OwnerMetrics } from "@/src/lib/owner/metrics";
+import { getBrowserSupabase } from "@/src/lib/supabase-browser";
 import type { EscrowStatus } from "@/src/types";
-import {
-  OwnerOrders,
-  type OwnerOrderRow,
-  type OwnerOrdersState,
-} from "@/src/components/owner-orders";
 
 type ApiOrder = {
   id: string;
@@ -20,7 +15,6 @@ type ApiOrder = {
   total_amount: number;
   escrow_status: EscrowStatus;
   product: {
-    id: string;
     brand: string;
     model: string;
   } | null;
@@ -32,58 +26,91 @@ type OrdersResponse = {
   orders?: ApiOrder[];
 };
 
+type PublicOwnerMetrics = {
+  totalOrders: number;
+  totalOrderValue: number;
+  platformRevenue: number;
+  averageOrderValue: number;
+  topSellingItems: {
+    name: string;
+    quantitySold: number;
+  }[];
+  lowStockCount: number;
+  lowStockThreshold: number;
+};
+
 type MetricsResponse = {
   ok: boolean;
   error?: string;
-  metrics?: OwnerMetrics;
+  metrics?: PublicOwnerMetrics;
 };
 
 export function OwnerDashboardClient() {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const [metricsLoading, setMetricsLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  const [metrics, setMetrics] = useState<PublicOwnerMetrics | null>(null);
   const [orders, setOrders] = useState<OwnerOrderRow[]>([]);
-  const [metrics, setMetrics] = useState<OwnerMetrics | null>(null);
-  const [error, setError] = useState("");
+
+  const [metricsError, setMetricsError] = useState("");
+  const [ordersError, setOrdersError] = useState("");
+  const [loginError, setLoginError] = useState("");
+
   const browserClient = getBrowserSupabase();
 
-  const loadDashboard = useCallback(async (token: string) => {
-    setLoading(true);
-    setError("");
+  const loadPublicMetrics = useCallback(async () => {
+    setMetricsLoading(true);
+    setMetricsError("");
 
     try {
-      const headers = {
-        Authorization: `Bearer ${token}`,
-      };
+      const response = await fetch("/api/public/metrics", {
+        cache: "no-store",
+      });
 
-      const [ordersResponse, metricsResponse] = await Promise.all([
-        fetch("/api/orders", {
-          headers,
-          cache: "no-store",
-        }),
-        fetch("/api/metrics", {
-          headers,
-          cache: "no-store",
-        }),
-      ]);
+      const data = (await response.json()) as MetricsResponse;
 
-      const [ordersData, metricsData] = await Promise.all([
-        ordersResponse.json() as Promise<OrdersResponse>,
-        metricsResponse.json() as Promise<MetricsResponse>,
-      ]);
-
-      if (!ordersResponse.ok || !ordersData.ok) {
-        throw new Error(ordersData.error ?? "Unable to retrieve orders.");
+      if (!response.ok || !data.ok || !data.metrics) {
+        throw new Error(data.error ?? "Unable to load business overview.");
       }
 
-      if (!metricsResponse.ok || !metricsData.ok) {
-        throw new Error(metricsData.error ?? "Unable to retrieve metrics.");
+      setMetrics(data.metrics);
+    } catch (error) {
+      setMetrics(null);
+      setMetricsError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load business overview.",
+      );
+    } finally {
+      setMetricsLoading(false);
+    }
+  }, []);
+
+  const loadOrders = useCallback(async (token: string) => {
+    setOrdersLoading(true);
+    setOrdersError("");
+
+    try {
+      const response = await fetch("/api/orders", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      });
+
+      const data = (await response.json()) as OrdersResponse;
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error ?? "Unable to retrieve recent orders.");
       }
 
-      const mappedOrders: OwnerOrderRow[] = (ordersData.orders ?? []).map(
+      const mappedOrders: OwnerOrderRow[] = (data.orders ?? []).map(
         (order) => ({
           id: order.id,
           quantity: order.quantity,
@@ -96,66 +123,75 @@ export function OwnerDashboardClient() {
       );
 
       setOrders(mappedOrders);
-      setMetrics(metricsData.metrics ?? null);
-    } catch (err) {
+    } catch (error) {
       setOrders([]);
-      setMetrics(null);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load the Owner Dashboard.",
+      setOrdersError(
+        error instanceof Error
+          ? error.message
+          : "Unable to retrieve recent orders.",
       );
     } finally {
-      setLoading(false);
+      setOrdersLoading(false);
     }
   }, []);
 
   useEffect(() => {
     let active = true;
-    if (!browserClient) return;
+
+    // Public aggregate metrics load whether or not an administrator is signed in.
+    void Promise.resolve().then(() => loadPublicMetrics());
+
+    if (!browserClient) {
+      void Promise.resolve().then(() => {
+        if (active) setInitializing(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     const authenticatedClient = browserClient;
 
     const {
       data: { subscription },
     } = authenticatedClient.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+
       setSession(nextSession);
 
       if (
         nextSession &&
         (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
       ) {
-        void loadDashboard(nextSession.access_token);
+        void loadOrders(nextSession.access_token);
       }
 
       if (event === "SIGNED_OUT") {
         setOrders([]);
-        setMetrics(null);
-        setError("");
+        setOrdersError("");
       }
     });
 
     async function initializeSession() {
       try {
-        const { data, error: sessionError } =
-          await authenticatedClient.auth.getSession();
+        const { data, error } = await authenticatedClient.auth.getSession();
 
         if (!active) return;
 
-        if (sessionError) {
-          setError(sessionError.message);
+        if (error) {
+          setLoginError(error.message);
         }
 
         if (data.session) {
           setSession(data.session);
-          void loadDashboard(data.session.access_token);
+          void loadOrders(data.session.access_token);
         }
-      } catch (err) {
+      } catch (error) {
         if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to check your administrator session.",
+          setLoginError(
+            error instanceof Error
+              ? error.message
+              : "Unable to check administrator session.",
           );
         }
       } finally {
@@ -171,28 +207,33 @@ export function OwnerDashboardClient() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [loadDashboard, browserClient]);
+  }, [browserClient, loadOrders, loadPublicMetrics]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSigningIn(true);
-    setError("");
+    setLoginError("");
 
     try {
       const client = getBrowserSupabase();
-      if (!client) throw new Error("Supabase is not configured.");
-      const { error: loginError } =
-        await client.auth.signInWithPassword({
-          email,
-          password,
-        });
 
-      if (loginError) {
-        throw loginError;
+      if (!client) {
+        throw new Error("Administrator login is not configured.");
       }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to sign in.",
+
+      const { error } = await client.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      setPassword("");
+    } catch (error) {
+      setLoginError(
+        error instanceof Error ? error.message : "Unable to sign in.",
       );
     } finally {
       setSigningIn(false);
@@ -201,100 +242,28 @@ export function OwnerDashboardClient() {
 
   async function handleLogout() {
     const client = getBrowserSupabase();
+
     if (!client) {
-      setError("Supabase is not configured.");
+      setLoginError("Administrator login is not configured.");
       return;
     }
-    const { error: logoutError } = await client.auth.signOut();
 
-    if (logoutError) {
-      setError(logoutError.message);
+    const { error } = await client.auth.signOut();
+
+    if (error) {
+      setLoginError(error.message);
     }
   }
 
-  if (!browserClient) {
-    return (
-      <section className="owner-access-note" role="status">
-        <h2 className="text-xl">Owner dashboard unavailable</h2>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          Supabase is not configured. Set the required public environment
-          variables to enable administrator login and saved marketplace
-          analytics.
-        </p>
-      </section>
-    );
-  }
+  async function handleRefresh() {
+    await loadPublicMetrics();
 
-  if (initializing) {
-    return (
-      <p role="status" className="owner-access-note">
-        Checking administrator session...
-      </p>
-    );
-  }
-
-  if (!session) {
-    return (
-      <section className="max-w-md" aria-labelledby="owner-login-heading">
-        <h2 id="owner-login-heading" className="text-xl">
-          Owner Login
-        </h2>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          Sign in using your administrator account to access private
-          marketplace orders and analytics.
-        </p>
-
-        <form onSubmit={handleLogin} className="mt-6 space-y-5">
-          <div>
-            <label htmlFor="owner-email" className="mb-2 block text-sm">
-              Email address
-            </label>
-            <input
-              id="owner-email"
-              type="email"
-              required
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-xl border border-line bg-background px-4 py-3 text-foreground outline-none focus:border-gold"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="owner-password" className="mb-2 block text-sm">
-              Password
-            </label>
-            <input
-              id="owner-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-xl border border-line bg-background px-4 py-3 text-foreground outline-none focus:border-gold"
-            />
-          </div>
-
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={signingIn}
-            className="rounded-full border border-line px-5 py-3 text-sm hover:border-gold disabled:opacity-50"
-          >
-            {signingIn ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-      </section>
-    );
+    if (session) {
+      await loadOrders(session.access_token);
+    }
   }
 
   const topSellingItems = metrics?.topSellingItems ?? [];
-  const lowStockItems = metrics?.lowStockItems ?? [];
 
   const cards = [
     {
@@ -310,7 +279,7 @@ export function OwnerDashboardClient() {
     {
       label: "Platform revenue",
       value: metrics ? formatPrice(metrics.platformRevenue) : "—",
-      description: "Saved commission and verification revenue",
+      description: "Platform revenue recorded with saved orders",
     },
     {
       label: "Average order value",
@@ -328,14 +297,14 @@ export function OwnerDashboardClient() {
     },
     {
       label: "Low-stock listings",
-      value: metrics ? String(lowStockItems.length) : "—",
+      value: metrics ? String(metrics.lowStockCount) : "—",
       description: `Stock threshold: ${metrics?.lowStockThreshold ?? "—"}`,
     },
   ];
 
-  const orderState: OwnerOrdersState = error
+  const orderState: OwnerOrdersState = ordersError
     ? { status: "error" }
-    : loading && orders.length === 0
+    : ordersLoading && orders.length === 0
       ? { status: "loading" }
       : { status: "ready", orders };
 
@@ -343,49 +312,55 @@ export function OwnerDashboardClient() {
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted">
-          Administrator dashboard
+          {session ? "Administrator dashboard" : "Public business overview"}
         </p>
 
         <div className="flex gap-3">
           <button
             type="button"
-            onClick={() => void loadDashboard(session.access_token)}
-            disabled={loading}
+            onClick={() => void handleRefresh()}
+            disabled={metricsLoading || ordersLoading}
             className="ui-link disabled:opacity-50"
           >
-            {loading ? "Refreshing..." : "Refresh"}
+            {metricsLoading || ordersLoading ? "Refreshing..." : "Refresh"}
           </button>
 
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="ui-link"
-          >
-            Sign out
-          </button>
+          {session && (
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="ui-link"
+            >
+              Sign out
+            </button>
+          )}
         </div>
       </div>
-
-      {error && (
-        <div role="alert" className="owner-access-note">
-          <p>{error}</p>
-          <p className="mt-2 text-sm">
-            Verify your administrator role and database access.
-          </p>
-        </div>
-      )}
 
       <section className="mt-8" aria-labelledby="owner-metrics-heading">
         <h2 id="owner-metrics-heading" className="mb-6 text-xl">
           Business overview
         </h2>
 
-        <dl className="owner-metrics" aria-busy={loading}>
+        {metricsError && (
+          <div role="alert" className="owner-access-note mb-5">
+            <p>{metricsError}</p>
+            <button
+              type="button"
+              onClick={() => void loadPublicMetrics()}
+              className="ui-link mt-3"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        <dl className="owner-metrics" aria-busy={metricsLoading}>
           {cards.map((card) => (
             <div key={card.label}>
               <dt>{card.label}</dt>
               <dd className="break-words">
-                {loading ? "Loading..." : card.value}
+                {metricsLoading ? "Loading..." : card.value}
               </dd>
               <p className="metric-unavailable">{card.description}</p>
             </div>
@@ -393,52 +368,104 @@ export function OwnerDashboardClient() {
         </dl>
       </section>
 
-      <section id="orders" className="mt-12" aria-labelledby="owner-orders-heading">
-        <h2 id="owner-orders-heading" className="mb-5 text-xl">
-          Recent orders
-        </h2>
-        <OwnerOrders state={orderState} />
-      </section>
+      {!session ? (
+        <section
+          className="mt-12 max-w-md"
+          aria-labelledby="owner-login-heading"
+        >
+          <h2 id="owner-login-heading" className="text-xl">
+            Administrator Login
+          </h2>
 
-      <section className="mt-12" aria-labelledby="low-stock-heading">
-        <h2 id="low-stock-heading" className="text-xl">
-          Low-stock listings
-        </h2>
-        <p className="mt-2 text-sm text-muted">
-          Available guitars with stock at or below{" "}
-          {metrics?.lowStockThreshold ?? "—"} units.
-        </p>
+          <p className="mt-3 text-sm leading-6 text-muted">
+            The business overview is publicly available. Sign in with an
+            administrator account to view private recent order records.
+          </p>
 
-        <div className="mt-5">
-          {loading ? (
-            <p role="status" className="text-sm text-muted">
-              Loading inventory...
+          {!browserClient ? (
+            <p role="status" className="owner-access-note mt-5">
+              Administrator login is unavailable because Supabase browser
+              configuration is missing. Public business metrics can still be
+              displayed.
             </p>
-          ) : error ? (
-            <p className="text-sm text-muted">
-              Inventory information is unavailable.
+          ) : initializing ? (
+            <p role="status" className="mt-5 text-sm text-muted">
+              Checking administrator session...
             </p>
-          ) : lowStockItems.length > 0 ? (
-            <ul className="space-y-3">
-              {lowStockItems.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3"
-                >
-                  <span className="text-sm">{item.name}</span>
-                  <span className="text-sm text-muted">
-                    {item.stock} left
-                  </span>
-                </li>
-              ))}
-            </ul>
           ) : (
-            <p className="text-sm text-muted">
-              No low-stock listings found.
-            </p>
+            <form onSubmit={handleLogin} className="mt-6 space-y-5">
+              <div>
+                <label htmlFor="owner-email" className="mb-2 block text-sm">
+                  Email address
+                </label>
+                <input
+                  id="owner-email"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className="w-full rounded-xl border border-line bg-background px-4 py-3 text-foreground outline-none focus:border-gold"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="owner-password" className="mb-2 block text-sm">
+                  Password
+                </label>
+                <input
+                  id="owner-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="w-full rounded-xl border border-line bg-background px-4 py-3 text-foreground outline-none focus:border-gold"
+                />
+              </div>
+
+              {loginError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {loginError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={signingIn}
+                className="rounded-full border border-line px-5 py-3 text-sm hover:border-gold disabled:opacity-50"
+              >
+                {signingIn ? "Signing in..." : "Sign in"}
+              </button>
+            </form>
           )}
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section
+          id="orders"
+          className="mt-12"
+          aria-labelledby="owner-orders-heading"
+        >
+          <h2 id="owner-orders-heading" className="mb-5 text-xl">
+            Recent orders
+          </h2>
+
+          {ordersError && (
+            <div role="alert" className="owner-access-note mb-5">
+              <p>{ordersError}</p>
+              <button
+                type="button"
+                onClick={() => void loadOrders(session.access_token)}
+                className="ui-link mt-3"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          <OwnerOrders state={orderState} />
+        </section>
+      )}
     </div>
   );
 }
