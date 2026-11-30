@@ -65,6 +65,7 @@ test("only signed-in admins may publish inspections", () => {
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on table public\.inspections from public, anon, authenticated/);
   assert.match(sql, /grant select on table public\.inspections to authenticated/);
+  assert.match(sql, /grant select on table public\.inspections to service_role/);
   assert.doesNotMatch(sql, /grant insert on table public\.inspections/);
   assert.match(sql, /grant execute on function public\.record_inspection[\s\S]+to authenticated/);
   assert.doesNotMatch(

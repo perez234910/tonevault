@@ -53,18 +53,20 @@ export function criteriaFromRatings(
 export function publicInspectionFromRow(
   row: InspectionRecordRow,
 ): PublicInspection {
+  const refused =
+    row.authenticity === "contradicted" || row.published_score == null;
   const ratings = Object.fromEntries(
     CRITERION_FIELDS.map((field) => [field, rating(row, field)]),
   ) as Record<CriterionField, number>;
 
   return {
     rubric_version: row.rubric_version,
-    condition_score: Number(row.condition_score),
+    condition_score: refused ? null : Number(row.condition_score),
     published_score:
       row.published_score == null ? null : Number(row.published_score),
     authenticity: row.authenticity,
     verification_status: verificationStatus(row.authenticity),
-    criteria: criteriaFromRatings(ratings),
+    criteria: refused ? [] : criteriaFromRatings(ratings),
     public_notes: row.public_notes,
     inspected_at: row.inspected_at,
   };

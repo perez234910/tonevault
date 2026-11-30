@@ -62,8 +62,10 @@ test("case B maps to a published 45", () => {
 
 test("case C contradicted inspection is refused with no published score", () => {
   const inspection = publicInspectionFromRow(row(CASE_A, "contradicted", null, 93));
-  assert.equal(inspection.condition_score, 93);
+  assert.equal(inspection.condition_score, null);
+  assert.deepEqual(inspection.criteria, []);
   assert.equal(inspection.published_score, null);
+  assert.equal(inspection.authenticity, "contradicted");
   assert.equal(inspection.verification_status, "Unverified");
 });
 

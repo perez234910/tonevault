@@ -19,8 +19,8 @@ export type InspectionCriterionResult = {
 /** Public-safe inspection fields shown to customers. */
 export type PublicInspection = {
   rubric_version: string;
-  /** Calculated condition score, 0–100, before publication rules. */
-  condition_score: number;
+  /** Calculated condition score, 0–100. Null on the public catalog when verification is refused. */
+  condition_score: number | null;
   /** Score published on the listing, or null when verification is refused. */
   published_score: number | null;
   authenticity: Authenticity;

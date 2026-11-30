@@ -66,6 +66,7 @@ create policy "Admins can insert inspections"
 
 revoke all on table public.inspections from public, anon, authenticated;
 grant select on table public.inspections to authenticated;
+grant select on table public.inspections to service_role;
 
 -- Allow the inspection RPC to update verification fields even if the caller
 -- pattern later uses a role where is_admin() is false (service role). Direct

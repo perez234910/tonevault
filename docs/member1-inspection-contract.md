@@ -49,6 +49,8 @@ The RPC ignores any browser-supplied total.
 
 - `GET /api/products` adds `score_source`: `inspection` | `legacy` | `null`.
 - `GET /api/products/:id` also adds `latest_inspection` (public fields, no `inspector_id`).
+- **Case C / contradicted:** the public object keeps authenticity, date, notes and `published_score: null`. `condition_score` is `null` and `criteria` is `[]`. The internal score and breakdown stay on the `inspections` row and on the admin save response from `recordInspection`.
+- Catalog reads use the service-role client, which has an explicit `SELECT` grant on `public.inspections`.
 
 Seeded scores with no inspection row stay `legacy`.
 
