@@ -8,6 +8,12 @@ import {
   productIdSchema,
   type ProductFiltersInput,
 } from "@/src/lib/validators/catalog";
+import {
+  latestInspectionsByProductId,
+  publicInspectionFromRow,
+  scoreSourceFor,
+} from "@/src/lib/inspection/record";
+import type { ProductInspectionFields } from "@/src/lib/inspection/types";
 import type {
   ActionResult,
   CatalogErrorCode,
@@ -53,6 +59,29 @@ function mapProduct(row: Product): Product {
     stock: Number(row.stock ?? 0),
     images: row.images ?? [],
   };
+}
+
+async function withInspectionFields(
+  products: Product[],
+  includeLatest: boolean,
+): Promise<(Product & ProductInspectionFields)[]> {
+  try {
+    const latest = await latestInspectionsByProductId(products.map((product) => product.id));
+    return products.map((product) => {
+      const row = latest.get(product.id);
+      return {
+        ...product,
+        score_source: scoreSourceFor(Boolean(row), product.tonevault_score),
+        latest_inspection: includeLatest && row ? publicInspectionFromRow(row) : row ? undefined : null,
+      };
+    });
+  } catch {
+    return products.map((product) => ({
+      ...product,
+      score_source: scoreSourceFor(false, product.tonevault_score),
+      latest_inspection: includeLatest ? null : undefined,
+    }));
+  }
 }
 
 function mapOrder(row: Order): Order {
@@ -102,7 +131,7 @@ function mapSeller(seller: ProductRow["seller"]): PublicSeller | null {
 
 export async function queryProducts(
   rawFilters: ProductFiltersInput | unknown = {},
-): Promise<ActionResult<{ products: Product[]; count: number }>> {
+): Promise<ActionResult<{ products: (Product & ProductInspectionFields)[]; count: number }>> {
   const parsed = productFiltersSchema.safeParse(rawFilters ?? {});
   if (!parsed.success) {
     return fromZodError(parsed.error);
@@ -169,7 +198,7 @@ export async function queryProducts(
   return {
     ok: true,
     data: {
-      products: (data ?? []).map(mapProduct),
+      products: await withInspectionFields((data ?? []).map(mapProduct), false),
       count: count ?? 0,
     },
   };
@@ -177,7 +206,7 @@ export async function queryProducts(
 
 export async function queryProductById(
   rawId: unknown,
-): Promise<ActionResult<ProductDetail>> {
+): Promise<ActionResult<ProductDetail & ProductInspectionFields>> {
   if (rawId == null || String(rawId).trim() === "") {
     return fail("NOT_FOUND", "Instrument not found.");
   }
@@ -214,11 +243,12 @@ export async function queryProductById(
 
   const product = mapProduct(data);
   const seller = mapSeller(data.seller);
+  const [inspected] = await withInspectionFields([product], true);
 
   return {
     ok: true,
     data: {
-      ...product,
+      ...inspected,
       seller,
       inspection: buildInspectionMetrics(product),
     },

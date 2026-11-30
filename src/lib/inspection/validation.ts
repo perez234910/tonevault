@@ -22,6 +22,32 @@ const criterionResultSchema = z.object({
 
 export const publicInspectionSchema = z.object({
   rubric_version: z.string().min(1),
+  condition_score: z.number().int().min(0).max(100).nullable(),
+  published_score: z.number().int().min(1).max(100).nullable(),
+  authenticity: authenticitySchema,
+  verification_status: verificationSchema,
+  criteria: z.array(criterionResultSchema).max(CRITERION_FIELDS.length),
+  public_notes: z.string().nullable(),
+  inspected_at: z.string().min(1),
+  sample: z.literal(true).optional(),
+}).superRefine((inspection, context) => {
+  const refused = inspection.authenticity === "contradicted" || inspection.published_score === null;
+  const fields = new Set(inspection.criteria.map((criterion) => criterion.field));
+  if (!refused && fields.size !== CRITERION_FIELDS.length) {
+    context.addIssue({ code: "custom", message: "Each criterion must appear once." });
+  }
+  if (inspection.authenticity === "contradicted" && inspection.published_score !== null) {
+    context.addIssue({ code: "custom", message: "A contradicted inspection cannot publish a score." });
+  }
+  if (inspection.authenticity === "contradicted" && inspection.verification_status === "Fully Verified") {
+    context.addIssue({ code: "custom", message: "A contradicted inspection cannot be fully verified." });
+  }
+});
+
+export const inspectionResultSchema = z.object({
+  id: z.string().min(1),
+  product_id: z.string().uuid(),
+  rubric_version: z.string().min(1),
   condition_score: z.number().int().min(0).max(100),
   published_score: z.number().int().min(1).max(100).nullable(),
   authenticity: authenticitySchema,
@@ -40,11 +66,6 @@ export const publicInspectionSchema = z.object({
     context.addIssue({ code: "custom", message: "A contradicted inspection cannot be fully verified." });
   }
 });
-
-export const inspectionResultSchema = z.intersection(publicInspectionSchema, z.object({
-  id: z.string().min(1),
-  product_id: z.string().uuid(),
-}));
 
 export const productInspectionFieldsSchema = {
   score_source: z.enum(["legacy", "inspection"]).nullable().optional(),

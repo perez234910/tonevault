@@ -7,6 +7,8 @@ Source files, applied in filename order:
 3. `20241107143001_place_catalog_order.sql` — original two-argument service-role order RPC.
 4. `20241108003000_order_quantity_and_stock.sql` — stock/quantity columns, constraints; replaces RPC with three arguments.
 5. `20261108081033_add_revenue_pricing.sql` — merged Member 4 migration; adds the verification enum and order pricing snapshot, and replaces the RPC with the service-owned 12-argument pricing contract.
+6. `20261109063222_member3_checkout_details.sql` / `20261111113250_restrict_order_writes.sql` — checkout snapshot and tighter order writes (Member 3).
+7. `20261130010000_inspections.sql` — inspections table, admin-only RLS, `record_inspection` RPC, and a transaction-local bypass on `protect_product_verification` so the listing score actually changes.
 
 PR #41 is merged. On November 16, a read-only shared-schema check found the pricing snapshot columns and the 12 required `place_catalog_order` arguments. This verifies the migration's schema effects without claiming a new order write or relying only on the filename.
 
@@ -17,6 +19,7 @@ PR #41 is merged. On November 16, a read-only shared-schema check found the pric
 | `public.users` | `id uuid PK → auth.users.id ON DELETE CASCADE`; `email text NOT NULL UNIQUE`; `full_name text NOT NULL`; `role user_role NOT NULL DEFAULT buyer`; `created_at timestamptz NOT NULL DEFAULT now()` |
 | `public.products` | `id uuid PK DEFAULT gen_random_uuid()`; `seller_id uuid NOT NULL → users.id ON DELETE RESTRICT`; `brand`, `model` text NOT NULL; nullable `year integer`, `finish text`; `price numeric(12,2) NOT NULL CHECK >=0`; `verification_status NOT NULL DEFAULT Unverified`; nullable `tonevault_score integer CHECK 1..100`; nullable `condition_notes text`; `status NOT NULL DEFAULT available`; `images text[] NOT NULL DEFAULT '{}'`; `created_at NOT NULL DEFAULT now()`; latest migration adds `stock integer NOT NULL DEFAULT 1 CHECK >=0` |
 | `public.orders` | `id uuid PK DEFAULT gen_random_uuid()`; `product_id uuid NOT NULL → products.id ON DELETE RESTRICT`; `buyer_id uuid NOT NULL → users.id ON DELETE RESTRICT`; `quantity integer NOT NULL DEFAULT 1 CHECK >0`; `unit_price`, `subtotal_amount`, `verification_fee`, `commission_amount`, `seller_payout_amount`, `platform_revenue_amount`, `total_amount` as `numeric(12,2) NOT NULL` with nonnegative checks; `verification_option NOT NULL`; `commission_rate_bps integer NOT NULL CHECK 0..10000`; `escrow_status NOT NULL DEFAULT paid` at table level; nullable `tracking_number text`; `created_at NOT NULL DEFAULT now()` |
+| `public.inspections` | `id uuid PK`; `product_id` → products; `inspector_id` → users; ten `smallint` ratings 0–4; `authenticity` enum supported/inconclusive/contradicted; nullable `public_notes` (≤600); `condition_score` 0–100; nullable `published_score` 1–100; `rubric_version`; `inspected_at`. Direct writes are admin-only. Catalog reads go through the product APIs. |
 
 Enums: `user_role = buyer | seller | admin | luthier`; `product_status = available | sold`; `verification_status = Unverified | Remote Verified | Fully Verified`; `verification_option = none | remote | physical`; `escrow_status = pending | paid | awaiting_shipment | shipped | delivered | approved | payout_released`.
 
