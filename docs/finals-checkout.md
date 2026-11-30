@@ -52,6 +52,13 @@ For the live explanation, the submission starts in `CheckoutScreen.placeOrder()`
 
 ## Two-guitar Back regression — 1 December 2026
 
-After syncing with main `bf7df1f`, the new browser case reproduced checkout remaining on Saving order after ordering the first of two guitars and returning from confirmation with browser Back. Next.js retained the page state while restarting its effects on return. Checkout now resets both its submission ref and busy state on reactivation, while retaining the lock during the initial successful redirect.
+After syncing with main `bf7df1f`, the new browser case reproduced checkout remaining on Saving order after ordering the first of two guitars and returning from confirmation with browser Back. Next.js retained the page state while restarting its effects on return. Checkout resets its completed-save lock and busy state on reactivation. A request that is still pending keeps its lock when the buyer leaves and returns.
 
 The [updated browser run](evidence/finals-checkout/two-guitar-back-results.json) passed against the local production build and disposable PostgreSQL database. It verified one request for the first guitar despite double Confirm, returned with browser Back, and successfully submitted the second guitar with HTTP 201. The original order still loaded after refresh and in a fresh authorized tab. All 130 automated tests, typecheck, lint and the production build passed. The shared hosted evidence above remains from the earlier deployed build.
+
+
+## Pending-request navigation regression — 1 December 2026
+
+The [pending-navigation browser run](evidence/finals-checkout/pending-navigation-results.json) holds the first order request, leaves checkout using its Back to cart link, and returns with browser Back. Confirm remains disabled and the request count stays one. Releasing the request saves the first order. Returning from that confirmation enables checkout for the second guitar, which also saves with 201.
+
+The new test reproduced the enabled Confirm button before this fix. Checkout now tracks idle, pending and confirmed-save states explicitly, and its reactivation effect only resets a confirmed save. All 130 automated tests, typecheck, lint and the local production build passed. Shared hosted records were untouched by this regression run.

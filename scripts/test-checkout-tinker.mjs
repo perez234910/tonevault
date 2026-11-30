@@ -13,6 +13,7 @@ await mkdir(evidenceDir, { recursive: true });
 const browser = await chromium.launch(process.env.TONEVAULT_BROWSER_EXECUTABLE ? { executablePath: process.env.TONEVAULT_BROWSER_EXECUTABLE } : {});
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 const page = await context.newPage();
+page.setDefaultTimeout(15000);
 const results = { base, recordedAt: new Date().toISOString(), cases: [], requests: [] };
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
@@ -110,9 +111,34 @@ try {
     await navigationGate;
     await route.continue();
   });
+  let releaseOrderResponse;
+  const orderResponseGate = new Promise(resolve => { releaseOrderResponse = resolve; });
+  let orderRequestStarted;
+  const orderRequestPending = new Promise(resolve => { orderRequestStarted = resolve; });
+  await page.route(base + '/api/orders', async route => {
+    orderRequestStarted();
+    await orderResponseGate;
+    await route.continue();
+  }, { times: 1 });
   const posted = page.waitForResponse(response => response.url() === base + '/api/orders' && response.request().method() === 'POST');
+  posted.catch(() => {}); // The awaited promise below still checks the response; preserve earlier assertion failures.
   // Two pointer clicks in the same double-click gesture exercise the submitting ref and disabled button.
   await confirm.click({ clickCount: 2 });
+  await orderRequestPending;
+  await page.getByRole('link', { name: '← Back to cart', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your cart', exact: true }).waitFor();
+  await page.goBack();
+  await page.getByRole('heading', { name: 'One last look', exact: true }).waitFor();
+  // A new quote confirms that the cached checkout has resumed its effects.
+  await page.getByLabel('Checkout summary', { exact: true }).getByText(new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(expectedTotal), { exact: true }).waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const savingButton = page.getByRole('button', { name: 'Saving order…', exact: true });
+  await savingButton.waitFor();
+  assert.equal(await savingButton.isDisabled(), true);
+  assert.equal(await page.getByRole('button', { name: 'Place simulated order', exact: true }).count(), 0);
+  assert.equal(submissions, 1);
+  results.cases.push({ name: 'Leave and return while order request is pending', passed: true, confirmDisabled: true, orderPosts: submissions });
+  releaseOrderResponse();
   const response = await posted;
   const saved = await response.json();
   assert.equal(response.status(), 201, JSON.stringify(saved));

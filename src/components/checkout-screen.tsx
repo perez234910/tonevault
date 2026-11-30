@@ -40,12 +40,14 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
   const [session, setSession] = useState<Session | null>(null);
   const [submissionError, setSubmissionError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
+  const submissionState = useRef<"idle" | "pending" | "saved">("idle");
   // Next.js restores cached checkout state on Back and restarts its effects.
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      submitting.current = false;
-      setBusy(false);
+      if (submissionState.current === "saved") {
+        submissionState.current = "idle";
+        setBusy(false);
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -98,8 +100,8 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
   }, []);
 
   async function placeOrder() {
-    if (!item || !pricing || accountPending || (showAccount && !session) || submitting.current) return;
-    submitting.current = true;
+    if (!item || !pricing || accountPending || (showAccount && !session) || submissionState.current !== "idle") return;
+    submissionState.current = "pending";
     setBusy(true);
     setSubmissionError("");
     let orderSaved = false;
@@ -135,6 +137,7 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
         return;
       }
       orderSaved = true;
+      submissionState.current = "saved";
       // Keep any units added while this order was saving.
       removePurchasedQuantity(item.id, item.quantity);
       router.push(`/confirmation/${encodeURIComponent(result.data.order.id)}`);
@@ -142,7 +145,7 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
       setSubmissionError("We could not verify the result. An order may have been saved. Check your connection before retrying.");
     } finally {
       if (!orderSaved) {
-        submitting.current = false;
+        submissionState.current = "idle";
         setBusy(false);
       }
     }
