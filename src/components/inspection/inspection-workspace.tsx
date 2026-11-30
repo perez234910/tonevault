@@ -252,7 +252,7 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
         <InspectionOutcome inspection={result} />
         {result.published_score === null ? <p className="mt-4 text-sm text-muted">Calculated condition score: {result.condition_score} / 100. Recorded on the inspection file only and not published.</p> : null}
         <p className="mt-4 text-sm text-muted">{result.sample
-          ? "In a saved inspection, the listing would now show the verification status and score above."
+          ? "In a saved inspection, the listing would now show this outcome. This fixture changes nothing."
           : `The listing now shows ${result.verification_status}${result.published_score === null ? " with no ToneVault Score" : ` with a ToneVault Score of ${result.published_score}`}.`}</p>
       </div>
       <div className="mt-8 flex flex-wrap gap-4">
