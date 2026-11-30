@@ -28,9 +28,9 @@ The existing `tests/checkout.sql` assertions passed against the migrated databas
 
 ## Deployed check and remaining handoff
 
-The [deployed refusal capture](evidence/finals-checkout/deployed-refusals.json) records 400 for zero, negative, and letter quantities and 409 for over-stock on the public site. Product stock remained unchanged. Shared database order-count verification and a successful Finals guest order remain pending because the connected Supabase account lacks access to the group project. The browser invitation has been accepted, so reconnect the Supabase connector to the group organization before completing that check.
+The [deployed refusal capture](evidence/finals-checkout/deployed-refusals.json) records 400 for zero, negative, and letter quantities and 409 for over-stock on the public site. Product stock remained unchanged. The [shared database verification](evidence/finals-checkout/shared-verification.json) was completed through the signed-in Chrome dashboard. One guest order for the seeded 1968 Fender Jazzmaster saved ₱325,000 plus ₱2,800 remote verification, for a total of ₱327,800 and pending status. Shared order count increased from 7 to 8 and checkout-details count from 1 to 2. Stock changed from 1 to 0 and status to sold. The confirmation survived refresh and opened in a fresh authorized tab. An additional request for that sold listing returned 409, with order count 8, checkout-details count 2 and stock 0 unchanged. This hosted run used deployed main; the branch fixes and double Confirm were verified on the local production build.
 
-M1 should provide a dedicated test listing with at least two units. A teammate must run the integrated build on their laptop and the presentation laptop, confirm a saved order survives restart, verify refused requests leave both stock and order count unchanged, and personally review this PR. Ask M2 to update the cart’s obsolete preview/unavailable-ordering note. M3’s group speaking and rehearsal requirements remain human work.
+A teammate must run the integrated branch on their laptop and the presentation laptop, repeat the double-Confirm and restart checks there, and personally review this PR. Ask M2 to update the cart’s obsolete preview/unavailable-ordering note. M3’s group speaking and rehearsal requirements remain human work.
 
 ## Running the browser checks
 
