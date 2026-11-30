@@ -1,10 +1,15 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 
-import { OwnerOrders, type OwnerOrderRow, type OwnerOrdersState } from "@/src/components/owner-orders";
+import {
+  OwnerOrders,
+  type OwnerOrderRow,
+  type OwnerOrdersState,
+} from "@/src/components/owner-orders";
 import { formatPrice } from "@/src/lib/format";
 import { getBrowserSupabase } from "@/src/lib/supabase-browser";
 import type { EscrowStatus } from "@/src/types";
@@ -26,7 +31,7 @@ type OrdersResponse = {
   orders?: ApiOrder[];
 };
 
-type PublicOwnerMetrics = {
+type OwnerMetrics = {
   totalOrders: number;
   totalOrderValue: number;
   platformRevenue: number;
@@ -35,14 +40,20 @@ type PublicOwnerMetrics = {
     name: string;
     quantitySold: number;
   }[];
-  lowStockCount: number;
+  lowStockCount?: number;
   lowStockThreshold: number;
+  lowStockItems?: {
+    id: string;
+    name: string;
+    stock: number;
+  }[];
 };
 
 type MetricsResponse = {
   ok: boolean;
   error?: string;
-  metrics?: PublicOwnerMetrics;
+  dataMode?: "demo";
+  metrics?: OwnerMetrics;
 };
 
 export function OwnerDashboardClient() {
@@ -55,7 +66,7 @@ export function OwnerDashboardClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const [metrics, setMetrics] = useState<PublicOwnerMetrics | null>(null);
+  const [metrics, setMetrics] = useState<OwnerMetrics | null>(null);
   const [orders, setOrders] = useState<OwnerOrderRow[]>([]);
 
   const [metricsError, setMetricsError] = useState("");
@@ -64,14 +75,20 @@ export function OwnerDashboardClient() {
 
   const browserClient = getBrowserSupabase();
 
-  const loadPublicMetrics = useCallback(async () => {
+  const loadMetrics = useCallback(async (token?: string) => {
     setMetricsLoading(true);
     setMetricsError("");
 
     try {
-      const response = await fetch("/api/public/metrics", {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        token ? "/api/metrics" : "/api/public/metrics",
+        {
+          headers: token
+            ? { Authorization: `Bearer ${token}` }
+            : undefined,
+          cache: "no-store",
+        },
+      );
 
       const data = (await response.json()) as MetricsResponse;
 
@@ -138,13 +155,17 @@ export function OwnerDashboardClient() {
   useEffect(() => {
     let active = true;
 
-    // Public aggregate metrics load whether or not an administrator is signed in.
-    void Promise.resolve().then(() => loadPublicMetrics());
-
     if (!browserClient) {
-      void Promise.resolve().then(() => {
-        if (active) setInitializing(false);
-      });
+      async function initializePublicMetrics() {
+        await loadMetrics();
+
+        if (active) {
+          setInitializing(false);
+        }
+      }
+
+      void initializePublicMetrics();
+
       return () => {
         active = false;
       };
@@ -159,6 +180,10 @@ export function OwnerDashboardClient() {
 
       setSession(nextSession);
 
+      if (nextSession) {
+        void loadMetrics(nextSession.access_token);
+      }
+
       if (
         nextSession &&
         (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
@@ -167,8 +192,10 @@ export function OwnerDashboardClient() {
       }
 
       if (event === "SIGNED_OUT") {
+        setMetrics(null);
         setOrders([]);
         setOrdersError("");
+        void loadMetrics();
       }
     });
 
@@ -184,7 +211,10 @@ export function OwnerDashboardClient() {
 
         if (data.session) {
           setSession(data.session);
+          void loadMetrics(data.session.access_token);
           void loadOrders(data.session.access_token);
+        } else {
+          void loadMetrics();
         }
       } catch (error) {
         if (active) {
@@ -193,6 +223,8 @@ export function OwnerDashboardClient() {
               ? error.message
               : "Unable to check administrator session.",
           );
+
+          void loadMetrics();
         }
       } finally {
         if (active) {
@@ -207,7 +239,7 @@ export function OwnerDashboardClient() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [browserClient, loadOrders, loadPublicMetrics]);
+  }, [browserClient, loadMetrics, loadOrders]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -256,7 +288,7 @@ export function OwnerDashboardClient() {
   }
 
   async function handleRefresh() {
-    await loadPublicMetrics();
+    await loadMetrics(session?.access_token);
 
     if (session) {
       await loadOrders(session.access_token);
@@ -264,40 +296,71 @@ export function OwnerDashboardClient() {
   }
 
   const topSellingItems = metrics?.topSellingItems ?? [];
+  const lowStockItems = metrics?.lowStockItems ?? [];
+  const lowStockCount =
+    metrics?.lowStockCount ?? lowStockItems.length;
+
+  const unavailable = !metrics && !metricsLoading;
 
   const cards = [
     {
       label: "Total orders",
-      value: metrics ? String(metrics.totalOrders) : "—",
+      value: unavailable
+        ? "Unavailable"
+        : metrics
+          ? String(metrics.totalOrders)
+          : "—",
       description: "Saved marketplace transactions",
     },
     {
       label: "Total order value",
-      value: metrics ? formatPrice(metrics.totalOrderValue) : "—",
+      value: unavailable
+        ? "Unavailable"
+        : metrics
+          ? formatPrice(metrics.totalOrderValue)
+          : "—",
       description: "Gross value of saved buyer orders",
     },
     {
       label: "Platform revenue",
-      value: metrics ? formatPrice(metrics.platformRevenue) : "—",
+      value: unavailable
+        ? "Unavailable"
+        : metrics
+          ? formatPrice(metrics.platformRevenue)
+          : "—",
       description: "Platform revenue recorded with saved orders",
     },
     {
       label: "Average order value",
-      value: metrics ? formatPrice(metrics.averageOrderValue) : "—",
+      value: unavailable
+        ? "Unavailable"
+        : metrics
+          ? formatPrice(metrics.averageOrderValue)
+          : "—",
       description: "Average saved buyer order total",
     },
     {
       label: "Top-selling guitars",
-      value: topSellingItems.length
-        ? topSellingItems.map((item) => item.name).join(", ")
-        : "No sales yet",
+      value: unavailable
+        ? "Unavailable"
+        : metrics && metrics.totalOrders === 0
+          ? "No sales yet"
+          : topSellingItems.length
+            ? topSellingItems.map((item) => item.name).join(", ")
+            : "No product sales recorded",
       description: topSellingItems.length
-        ? `${topSellingItems[0].quantitySold} units sold each`
-        : "No recorded product sales",
+        ? `${topSellingItems[0].quantitySold} units sold`
+        : metrics && metrics.totalOrders === 0
+          ? "No recorded product sales"
+          : "Product sales information",
     },
     {
       label: "Low-stock listings",
-      value: metrics ? String(metrics.lowStockCount) : "—",
+      value: unavailable
+        ? "Unavailable"
+        : metrics
+          ? String(lowStockCount)
+          : "—",
       description: `Stock threshold: ${metrics?.lowStockThreshold ?? "—"}`,
     },
   ];
@@ -338,16 +401,22 @@ export function OwnerDashboardClient() {
       </div>
 
       <section className="mt-8" aria-labelledby="owner-metrics-heading">
-        <h2 id="owner-metrics-heading" className="mb-6 text-xl">
+        <h2 id="owner-metrics-heading" className="mb-3 text-xl">
           Business overview
         </h2>
+
+        <p className="mb-6 text-sm text-muted">
+          {session
+            ? "Live business metrics — administrator view"
+            : "Demo data — illustrative figures, not actual marketplace sales"}
+        </p>
 
         {metricsError && (
           <div role="alert" className="owner-access-note mb-5">
             <p>{metricsError}</p>
             <button
               type="button"
-              onClick={() => void loadPublicMetrics()}
+              onClick={() => void loadMetrics(session?.access_token)}
               className="ui-link mt-3"
             >
               Try again
@@ -368,6 +437,49 @@ export function OwnerDashboardClient() {
         </dl>
       </section>
 
+      {session && (
+        <section
+          className="mt-12"
+          aria-labelledby="owner-low-stock-heading"
+        >
+          <h2 id="owner-low-stock-heading" className="mb-5 text-xl">
+            Low-stock guitar details
+          </h2>
+
+          {metricsLoading ? (
+            <p className="text-sm text-muted">Loading inventory...</p>
+          ) : metricsError ? (
+            <p className="text-sm text-muted">
+              Inventory details are unavailable because metrics could not be
+              loaded.
+            </p>
+          ) : lowStockItems.length === 0 ? (
+            <p className="text-sm text-muted">
+              No guitars are currently at or below the low-stock threshold.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line">
+                    <th className="py-3 pr-4">Guitar</th>
+                    <th className="py-3">Remaining stock</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lowStockItems.map((item) => (
+                    <tr key={item.id} className="border-b border-line">
+                      <td className="py-3 pr-4">{item.name}</td>
+                      <td className="py-3">{item.stock}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       {!session ? (
         <section
           className="mt-12 max-w-md"
@@ -378,14 +490,15 @@ export function OwnerDashboardClient() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-muted">
-            The business overview is publicly available. Sign in with an
-            administrator account to view private recent order records.
+            The public business overview uses illustrative demo data. Sign in
+            with an administrator account to view live business metrics,
+            private recent order records, and detailed inventory information.
           </p>
 
           {!browserClient ? (
             <p role="status" className="owner-access-note mt-5">
               Administrator login is unavailable because Supabase browser
-              configuration is missing. Public business metrics can still be
+              configuration is missing. Public demo metrics can still be
               displayed.
             </p>
           ) : initializing ? (
