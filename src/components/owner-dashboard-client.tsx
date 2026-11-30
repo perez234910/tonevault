@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -255,13 +256,17 @@ export function OwnerDashboardClient() {
 
       const version = ++sessionVersion.current;
 
+      // Invalidate any pending orders request from the previous session.
+      ordersRequestVersion.current += 1;
+
       setSession(nextSession);
       setIsAdmin(false);
 
-      // Clear private information immediately when the session changes.
+      // Clear private information and loading state immediately.
       setAdminMetrics(null);
       setOrders([]);
       setOrdersError("");
+      setOrdersLoading(false);
 
       if (!nextSession) {
         void loadMetrics("demo", undefined, version);
@@ -337,6 +342,10 @@ export function OwnerDashboardClient() {
         const version = ++sessionVersion.current;
         setSession(null);
         setIsAdmin(false);
+        setAdminMetrics(null);
+        setOrders([]);
+        setOrdersError("");
+        setOrdersLoading(false);
         void loadMetrics("demo", undefined, version);
       } finally {
         if (active) {
