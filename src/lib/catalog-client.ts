@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { Product } from "../types";
+import type { ProductInspectionFields } from "./inspection/types";
+import { productInspectionFieldsSchema } from "./inspection/validation";
 
 const productSchema = z.object({
   id: z.string().uuid(),
@@ -16,7 +18,10 @@ const productSchema = z.object({
   stock: z.number().int().nonnegative(),
   images: z.array(z.string()),
   created_at: z.string(),
+  score_source: productInspectionFieldsSchema.score_source,
 });
+
+export type CatalogProduct = Product & ProductInspectionFields;
 
 const listSchema = z.object({
   ok: z.literal(true),
@@ -34,7 +39,7 @@ export function buildProductsUrl(params: URLSearchParams): string {
   return `/api/products?${query.toString()}`;
 }
 
-export function parseProductsEnvelope(payload: unknown): { products: Product[]; count: number } {
+export function parseProductsEnvelope(payload: unknown): { products: CatalogProduct[]; count: number } {
   const parsed = listSchema.safeParse(payload);
   if (!parsed.success) throw new Error("The catalog returned an unexpected response. Please try again.");
   return { products: parsed.data.data, count: parsed.data.count };

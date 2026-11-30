@@ -1,0 +1,54 @@
+/**
+ * PROVISIONAL inspection contract types (issue #50). Members 1 and 4 own the
+ * final schema and API. Only `service.ts` and `validation.ts` should need to
+ * change when the contract is agreed.
+ */
+import type { VerificationStatus } from "@/src/types";
+import type { Authenticity, CriterionField, InspectionRating } from "./rubric";
+
+export type ScoreSource = "legacy" | "inspection";
+
+export type InspectionCriterionResult = {
+  field: CriterionField;
+  rating: InspectionRating;
+  weight: number;
+  /** Server-calculated points for this criterion (rating ÷ 4 × weight). */
+  points: number;
+};
+
+/** Public-safe inspection fields shown to customers. */
+export type PublicInspection = {
+  rubric_version: string;
+  /** Calculated condition score, 0–100, before publication rules. */
+  condition_score: number;
+  /** Score published on the listing, or null when verification is refused. */
+  published_score: number | null;
+  authenticity: Authenticity;
+  verification_status: VerificationStatus;
+  criteria: InspectionCriterionResult[];
+  public_notes: string | null;
+  inspected_at: string;
+  /** Present only on fictional local-preview fixtures, never on saved records. */
+  sample?: true;
+};
+
+export type InspectionResult = PublicInspection & { id: string; product_id: string };
+
+export type InspectionDraft = {
+  ratings: Partial<Record<CriterionField, InspectionRating>>;
+  authenticity: Authenticity | null;
+  public_notes: string;
+};
+
+export type InspectionSubmission = {
+  rubric_version: string;
+  ratings: Record<CriterionField, InspectionRating>;
+  authenticity: Authenticity;
+  public_notes: string | null;
+};
+
+/** Inspection fields the catalog API may add to products (issue #50 §4). */
+export type ProductInspectionFields = {
+  score_source?: ScoreSource | null;
+  latest_inspection?: PublicInspection | null;
+};
