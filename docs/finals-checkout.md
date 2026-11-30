@@ -34,16 +34,24 @@ A teammate must run the integrated branch on their laptop and the presentation l
 
 ## Running the browser checks
 
-Install the repository dependencies and Chromium, then run against an authorized test environment. The script saves one order and reduces stock by one on every successful run.
+Install the repository dependencies and Chromium, then run against an authorized test environment. The script saves two orders on each successful run, one unit from each authorized listing.
 
 ```sh
 npm ci
 npx playwright install chromium
 TONEVAULT_TEST_BASE=http://localhost:3000 \
-TONEVAULT_TINKER_PRODUCT_ID=<test-listing-uuid-with-two-or-more-units> \
+TONEVAULT_TINKER_PRODUCT_ID=<first-test-listing-uuid-with-two-or-more-units> \
+TONEVAULT_TINKER_SECOND_PRODUCT_ID=<different-test-listing-uuid> \
 node scripts/test-checkout-tinker.mjs
 ```
 
 Set `TONEVAULT_TINKER_EVIDENCE` to a separate folder when collecting a new run so the previous evidence remains available. The optional `TONEVAULT_PRIVATE_STORAGE` path saves the private browser cookie for restart verification and must point outside the repository.
 
 For the live explanation, the submission starts in `CheckoutScreen.placeOrder()` in `src/components/checkout-screen.tsx`. `POST()` in `app/api/orders/route.ts` establishes guest/account access and calls `placeCheckoutOrder()` in `src/lib/catalog/checkout-orders.ts`. That validates `checkoutOrderSchema`, obtains server pricing with `quoteCatalogPricing()`, and calls `place_checkout_order()` in `20261109063222_member3_checkout_details.sql`. Its pricing function locks the product, checks stock and prices, inserts the order, updates stock, and saves private details in one transaction. `fetchSavedOrder()` calls the protected order GET route; `ConfirmationScreen()` renders the stored result. Existing Challenge 2 already contains the diagram.
+
+
+## Two-guitar Back regression — 1 December 2026
+
+After syncing with main `bf7df1f`, the new browser case reproduced checkout remaining on Saving order after ordering the first of two guitars and returning from confirmation with browser Back. Next.js retained the page state while restarting its effects on return. Checkout now resets both its submission ref and busy state on reactivation, while retaining the lock during the initial successful redirect.
+
+The [updated browser run](evidence/finals-checkout/two-guitar-back-results.json) passed against the local production build and disposable PostgreSQL database. It verified one request for the first guitar despite double Confirm, returned with browser Back, and successfully submitted the second guitar with HTTP 201. The original order still loaded after refresh and in a fresh authorized tab. All 130 automated tests, typecheck, lint and the production build passed. The shared hosted evidence above remains from the earlier deployed build.

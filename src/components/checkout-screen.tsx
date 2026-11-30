@@ -41,6 +41,14 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
   const [submissionError, setSubmissionError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  // Next.js restores cached checkout state on Back and restarts its effects.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      submitting.current = false;
+      setBusy(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [revision, refreshQuote] = useState(0);
   const [accountPending, setAccountPending] = useState(false);
   const [step, setStep] = useState(0);
