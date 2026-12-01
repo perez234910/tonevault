@@ -43,7 +43,7 @@ type OwnerMetrics = {
   lowStockCount?: number;
   lowStockThreshold: number;
   lowStockItems?: {
-    id: string;
+    id?: string;
     name: string;
     stock: number;
   }[];
@@ -52,7 +52,7 @@ type OwnerMetrics = {
 type MetricsResponse = {
   ok: boolean;
   error?: string;
-  dataMode?: "demo";
+  dataMode?: "demo" | "live";
   metrics?: OwnerMetrics;
 };
 
@@ -67,9 +67,12 @@ export function OwnerDashboardClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // Keep public demo figures and private administrator figures separate.
+  // Keep public aggregate metrics and private administrator figures separate.
   const [demoMetrics, setDemoMetrics] = useState<OwnerMetrics | null>(null);
   const [adminMetrics, setAdminMetrics] = useState<OwnerMetrics | null>(null);
+  const [publicMetricsDataMode, setPublicMetricsDataMode] = useState<
+    "demo" | "live" | null
+  >(null);
 
   const [orders, setOrders] = useState<OwnerOrderRow[]>([]);
 
@@ -84,7 +87,7 @@ export function OwnerDashboardClient() {
 
   const browserClient = getBrowserSupabase();
 
-  // Only the verified administrator can see live metrics.
+  // Only the verified administrator can see private owner metrics.
   const metrics = isAdmin ? adminMetrics : demoMetrics;
 
   const loadMetrics = useCallback(
@@ -130,6 +133,7 @@ export function OwnerDashboardClient() {
           setAdminMetrics(data.metrics);
         } else {
           setDemoMetrics(data.metrics);
+          setPublicMetricsDataMode(data.dataMode ?? "demo");
         }
       } catch (error) {
         if (
@@ -143,6 +147,7 @@ export function OwnerDashboardClient() {
           setAdminMetrics(null);
         } else {
           setDemoMetrics(null);
+          setPublicMetricsDataMode(null);
         }
 
         setMetricsError(
@@ -358,7 +363,10 @@ export function OwnerDashboardClient() {
 
     return () => {
       active = false;
+      // These counters intentionally invalidate pending requests on unmount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       sessionVersion.current++;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       metricsRequestVersion.current++;
       ordersRequestVersion.current++;
       subscription.unsubscribe();
@@ -501,6 +509,8 @@ export function OwnerDashboardClient() {
       ? { status: "loading" }
       : { status: "ready", orders };
 
+  const publicMetricsAreLive = publicMetricsDataMode === "live";
+
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -540,7 +550,9 @@ export function OwnerDashboardClient() {
         <p className="mb-6 text-sm text-muted">
           {isAdmin
             ? "Live business metrics — administrator view"
-            : "Demo data — illustrative figures, not actual marketplace sales"}
+            : publicMetricsAreLive
+              ? "Live marketplace metrics — public aggregate view"
+              : "Demo data — illustrative figures, not actual marketplace sales"}
         </p>
 
         {metricsError && (
@@ -605,8 +617,11 @@ export function OwnerDashboardClient() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lowStockItems.map((item) => (
-                    <tr key={item.id} className="border-b border-line">
+                  {lowStockItems.map((item, index) => (
+                    <tr
+                      key={`${item.name}-${index}`}
+                      className="border-b border-line"
+                    >
                       <td className="py-3 pr-4">{item.name}</td>
                       <td className="py-3">{item.stock}</td>
                     </tr>
@@ -628,24 +643,25 @@ export function OwnerDashboardClient() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-muted">
-            The public business overview uses illustrative demo data. Sign in
-            with an administrator account to view live business metrics,
-            private recent order records, and detailed inventory information.
+            Public aggregate marketplace metrics are available without signing
+            in. Sign in with an administrator account to view private recent
+            order records and detailed inventory information.
           </p>
 
           {session && (
             <p role="status" className="mt-4 text-sm text-muted">
-              You are signed in with a non-administrator account. Demo
-              figures remain visible; administrator access is required for
-              live business information.
+              You are signed in with a non-administrator account. Public
+              aggregate marketplace metrics remain visible; administrator
+              access is required for private order records and detailed
+              inventory information.
             </p>
           )}
 
           {!browserClient ? (
             <p role="status" className="owner-access-note mt-5">
               Administrator login is unavailable because Supabase browser
-              configuration is missing. Public demo metrics can still be
-              displayed.
+              configuration is missing. Public metrics may still be displayed
+              when the public metrics service is available.
             </p>
           ) : initializing ? (
             <p role="status" className="mt-5 text-sm text-muted">

@@ -1,3 +1,4 @@
+
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
@@ -34,18 +35,19 @@ try {
     results.push({
       engine: "webkit",
       skipped: true,
-      reason: "Playwright WebKit is frozen on macOS 14 ARM64."
+      reason: "Playwright WebKit is frozen on macOS 14 ARM64.",
     });
     console.log("SKIP owner webkit: frozen browser on macOS 14 ARM64.");
   }
 
-  for (const engine of (frozenWebKit ? ["chromium"] : ["chromium", "webkit"])) {
+  for (const engine of frozenWebKit ? ["chromium"] : ["chromium", "webkit"]) {
     for (const width of [1440, 390]) {
-      for (const reduced of (engine === "chromium" ? [false, true] : [false])) {
-        const browser = await pw[engine].launch({ timeout: 30000, ...(
-          engine === "chromium" && process.env.TONEVAULT_BROWSER_EXECUTABLE
+      for (const reduced of engine === "chromium" ? [false, true] : [false]) {
+        const browser = await pw[engine].launch({
+          timeout: 30000,
+          ...(engine === "chromium" && process.env.TONEVAULT_BROWSER_EXECUTABLE
             ? { executablePath: process.env.TONEVAULT_BROWSER_EXECUTABLE }
-            : {})
+            : {}),
         });
 
         try {
@@ -71,8 +73,35 @@ try {
             }
           });
 
+          // Mock live public metrics for signed-out dashboard visitors.
+          if (expectedOwnerState === "login") {
+            await page.route("**/api/public/metrics", async (route) => {
+              await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                  ok: true,
+                  dataMode: "live",
+                  metrics: {
+                    totalOrders: 3,
+                    totalOrderValue: 120000,
+                    platformRevenue: 9600,
+                    averageOrderValue: 40000,
+                    topSellingItems: [
+                      { name: "Test guitar", quantitySold: 2 },
+                    ],
+                    lowStockCount: 1,
+                    lowStockThreshold: 2,
+                    lowStockItems: [{ name: "Test guitar", stock: 1 }],
+                  },
+                }),
+              });
+            });
+          }
+
           // Require the exact owner state for the environment under test.
           await page.goto(base + "/owner");
+
           await page
             .getByRole("heading", { name: "Your storefront", exact: true })
             .waitFor();
@@ -84,14 +113,14 @@ try {
                   exact: true,
                 })
               : page.getByRole("heading", {
-                  name: "Owner Login",
+                  name: "Administrator Login",
                   exact: true,
                 });
 
           const unexpectedHeading =
             expectedOwnerState === "sample"
               ? page.getByRole("heading", {
-                  name: "Owner Login",
+                  name: "Administrator Login",
                   exact: true,
                 })
               : page.getByRole("heading", {
@@ -100,6 +129,7 @@ try {
                 });
 
           await expectedHeading.waitFor();
+
           assert.equal(
             await unexpectedHeading.count(),
             0,
@@ -110,8 +140,10 @@ try {
 
           if (expectedOwnerState === "login") {
             ownerState = "signed-out-login";
+
             await page.getByLabel("Email address").waitFor();
             await page.getByLabel("Password").waitFor();
+
             await page
               .getByRole("button", { name: "Sign in", exact: true })
               .waitFor();
@@ -120,6 +152,7 @@ try {
               await page.getByLabel("Email address").getAttribute("type"),
               "email"
             );
+
             assert.equal(
               await page.getByLabel("Password").getAttribute("type"),
               "password"
@@ -129,10 +162,61 @@ try {
               name: "Owner dashboard navigation",
               exact: true,
             });
-            await nav.getByRole("link", { name: "Overview", exact: true }).waitFor();
-            await nav.getByRole("link", { name: "Orders", exact: true }).waitFor();
+
+            await nav
+              .getByRole("link", { name: "Overview", exact: true })
+              .waitFor();
+
+            await nav
+              .getByRole("link", { name: "Orders", exact: true })
+              .waitFor();
+
+            // Verify the mocked live metrics are displayed accurately.
+            await page
+              .getByText("Live marketplace metrics — public aggregate view", {
+                exact: true,
+              })
+              .waitFor();
+
+            await page
+              .getByText("Test guitar", { exact: true })
+              .first()
+              .waitFor();
+
+            assert.equal(
+              await page
+                .getByText(
+                  "Demo data — illustrative figures, not actual marketplace sales",
+                  { exact: true }
+                )
+                .count(),
+              0,
+              "Live public metrics must not be labelled as demo data."
+            );
+
+            // Verify the explanation distinguishes public and private data.
+            await page
+              .getByText(
+                /Public aggregate marketplace metrics are available without signing in\./
+              )
+              .waitFor();
+
+            await page
+              .getByText(
+                /Sign in with an administrator account to view private recent order records and detailed inventory information\./
+              )
+              .waitFor();
+
+            assert.equal(
+              await page.getByText(
+                /administrator account to view live business metrics/i
+              ).count(),
+              0,
+              "Login explanation must not claim admin access is needed for public live metrics."
+            );
           } else {
             ownerState = "sample-mode-unavailable";
+
             assert.equal(
               await page.getByLabel("Email address").count(),
               0,
@@ -140,8 +224,28 @@ try {
             );
           }
 
-          // Signed-out or unavailable visitors must not receive private owner API data.
-          assert.deepEqual(api, []);
+          // Public metrics are allowed; private owner API requests are not.
+          const privateOwnerRequests = () =>
+            api.filter((url) => {
+              const pathname = new URL(url).pathname;
+              return (
+                pathname === "/api/metrics" ||
+                pathname === "/api/orders"
+              );
+            });
+
+          assert.deepEqual(
+            privateOwnerRequests(),
+            [],
+            "Signed-out visitors must never request private owner APIs."
+          );
+
+          if (expectedOwnerState === "login") {
+            assert.ok(
+              api.some((url) => new URL(url).pathname === "/api/public/metrics"),
+              "Signed-out visitors should request public aggregate metrics."
+            );
+          }
 
           // Check responsive layout.
           assert.equal(
@@ -153,13 +257,17 @@ try {
 
           if (engine === "chromium" && !reduced) {
             await page.evaluate(() => window.scrollTo(0, 0));
+
             await page.screenshot({
               path: join(evidence, `${width}-owner.png`),
               fullPage: true,
               caret: "initial",
             });
           }
+
           // Check the saved-order lookup separately.
+          const apiCountBeforeConfirmation = api.length;
+
           await page.goto(base + "/confirmation");
 
           await page
@@ -182,8 +290,13 @@ try {
             .getByText("Enter a valid saved order reference.", { exact: true })
             .waitFor();
 
-          assert.deepEqual(errors, []);
-          assert.deepEqual(api, []);
+          assert.equal(
+            api.length,
+            apiCountBeforeConfirmation,
+            "Confirmation page should not make additional owner API requests."
+          );
+
+          assert.deepEqual(errors, [], "Browser console or page errors were detected.");
 
           results.push({
             engine,
@@ -191,12 +304,14 @@ try {
             reduced,
             passed: true,
             ownerState,
+            livePublicMetricsWordingChecked: expectedOwnerState === "login",
+            publicMetricsRequested: expectedOwnerState === "login",
+            privateOwnerRequests: privateOwnerRequests().length,
             invalidOrderReferenceHandled: true,
-            ownerDataRequests: 0,
           });
 
           console.log(
-            `PASS owner ${engine} ${width}px reduced=${reduced}: ${ownerState}, responsive layout, saved-order validation, no private API requests.`
+            `PASS owner ${engine} ${width}px reduced=${reduced}: ${ownerState}, responsive layout, public metrics wording, no private API requests, saved-order validation.`
           );
         } finally {
           await browser.close();
@@ -204,17 +319,21 @@ try {
       }
     }
   }
+
   completed = true;
 } finally {
-  if (completed) await writeFile(
-    join(evidence, "results.json"),
-    JSON.stringify(
-      {
-        results,
-        note: "Exact expected owner state and saved-order reference validation. No authenticated private-data requests were made.",
-      },
-      null,
-      2
-    ) + "\n"
-  );
+  if (completed) {
+    await writeFile(
+      join(evidence, "results.json"),
+      JSON.stringify(
+        {
+          results,
+          note:
+            "Mocked live public metrics wording, private owner API protection, responsive layout, and saved-order reference validation.",
+        },
+        null,
+        2
+      ) + "\n"
+    );
+  }
 }
