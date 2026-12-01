@@ -1,7 +1,6 @@
 /**
- * PROVISIONAL inspection contract types (issue #50). Members 1 and 4 own the
- * final schema and API. Only `service.ts` and `validation.ts` should need to
- * change when the contract is agreed.
+ * Inspection contract types agreed in issue #50. Member 1 owns the schema and
+ * record_inspection (#53); Member 4 owns scoring and the API (#55).
  */
 import type { VerificationStatus } from "@/src/types";
 import type { Authenticity, CriterionField, InspectionRating } from "./rubric";
