@@ -1,0 +1,65 @@
+{
+  "base": "https://tonevault-seven.vercel.app",
+  "recordedAt": "2026-11-30T15:07:07.084Z",
+  "scope": "Deployed refusal checks. Successful checkout and database-count verification require the authorized group test listing and database view.",
+  "productId": "eb36c18b-1431-4546-916b-310f37d64836",
+  "stockBefore": 1,
+  "requests": [
+    {
+      "quantity": 0,
+      "status": 400,
+      "body": {
+        "ok": false,
+        "code": "VALIDATION_ERROR",
+        "error": "Check your customer and simulated payment details.",
+        "issues": [
+          {
+            "path": "quantity",
+            "message": "Quantity must be greater than 0"
+          }
+        ]
+      }
+    },
+    {
+      "quantity": -1,
+      "status": 400,
+      "body": {
+        "ok": false,
+        "code": "VALIDATION_ERROR",
+        "error": "Check your customer and simulated payment details.",
+        "issues": [
+          {
+            "path": "quantity",
+            "message": "Quantity must be greater than 0"
+          }
+        ]
+      }
+    },
+    {
+      "quantity": "abc",
+      "status": 400,
+      "body": {
+        "ok": false,
+        "code": "VALIDATION_ERROR",
+        "error": "Check your customer and simulated payment details.",
+        "issues": [
+          {
+            "path": "quantity",
+            "message": "quantity is required"
+          }
+        ]
+      }
+    },
+    {
+      "quantity": 2,
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "CONFLICT",
+        "error": "Requested quantity exceeds available stock or this listing is already reserved."
+      }
+    }
+  ],
+  "stockAfter": 1,
+  "passed": true
+}
