@@ -43,7 +43,7 @@ type OwnerMetrics = {
   lowStockCount?: number;
   lowStockThreshold: number;
   lowStockItems?: {
-    id: string;
+    id?: string;
     name: string;
     stock: number;
   }[];
@@ -52,7 +52,7 @@ type OwnerMetrics = {
 type MetricsResponse = {
   ok: boolean;
   error?: string;
-  dataMode?: "demo";
+  dataMode?: "demo" | "live";
   metrics?: OwnerMetrics;
 };
 
@@ -67,7 +67,7 @@ export function OwnerDashboardClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // Keep public demo figures and private administrator figures separate.
+  // Keep public aggregate metrics and private administrator figures separate.
   const [demoMetrics, setDemoMetrics] = useState<OwnerMetrics | null>(null);
   const [adminMetrics, setAdminMetrics] = useState<OwnerMetrics | null>(null);
 
@@ -84,7 +84,7 @@ export function OwnerDashboardClient() {
 
   const browserClient = getBrowserSupabase();
 
-  // Only the verified administrator can see live metrics.
+  // Only the verified administrator can see private owner metrics.
   const metrics = isAdmin ? adminMetrics : demoMetrics;
 
   const loadMetrics = useCallback(
@@ -358,7 +358,10 @@ export function OwnerDashboardClient() {
 
     return () => {
       active = false;
+      // These counters intentionally invalidate pending requests on unmount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       sessionVersion.current++;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       metricsRequestVersion.current++;
       ordersRequestVersion.current++;
       subscription.unsubscribe();
@@ -605,8 +608,8 @@ export function OwnerDashboardClient() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lowStockItems.map((item) => (
-                    <tr key={item.id} className="border-b border-line">
+                  {lowStockItems.map((item, index) => (
+                    <tr key={`${item.name}-${index}`} className="border-b border-line">
                       <td className="py-3 pr-4">{item.name}</td>
                       <td className="py-3">{item.stock}</td>
                     </tr>
