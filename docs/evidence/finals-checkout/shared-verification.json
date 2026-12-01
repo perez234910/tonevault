@@ -1,0 +1,39 @@
+{
+  "environment": "https://tonevault-seven.vercel.app",
+  "date": "2026-11-30",
+  "method": "Guest checkout in signed-in Chrome; read-only verification in shared Supabase SQL Editor",
+  "productId": "b2ba9952-2b7a-4ad2-b84e-06ef55be7bd9",
+  "orderId": "9077d7f7-118e-402d-be63-79687d488d1f",
+  "before": {
+    "totalOrders": 7,
+    "checkoutDetails": 1,
+    "listingStock": 1
+  },
+  "afterSuccess": {
+    "totalOrders": 8,
+    "checkoutDetails": 2,
+    "matchingGuestOrder": 1,
+    "listingStock": 0,
+    "listingStatus": "sold"
+  },
+  "savedTotal": 327800,
+  "verificationOption": "remote",
+  "verificationFee": 2800,
+  "status": "pending",
+  "confirmationRefreshPassed": true,
+  "freshAuthorizedTabPassed": true,
+  "refusedRequest": {
+    "quantity": 1,
+    "httpStatus": 409,
+    "code": "CONFLICT",
+    "error": "Requested quantity exceeds available stock or this listing is already reserved."
+  },
+  "afterRefusal": {
+    "totalOrders": 8,
+    "checkoutDetails": 2,
+    "matchingGuestOrder": 1,
+    "listingStock": 0,
+    "listingStatus": "sold"
+  },
+  "limits": "Hosted run verifies deployed main. Branch fixes and double Confirm were tested locally. Physical presentation laptop and independent concurrent database sessions remain pending."
+}

@@ -40,7 +40,17 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
   const [session, setSession] = useState<Session | null>(null);
   const [submissionError, setSubmissionError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
+  const submissionState = useRef<"idle" | "pending" | "saved">("idle");
+  // Next.js restores cached checkout state on Back and restarts its effects.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (submissionState.current === "saved") {
+        submissionState.current = "idle";
+        setBusy(false);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [revision, refreshQuote] = useState(0);
   const [accountPending, setAccountPending] = useState(false);
   const [step, setStep] = useState(0);
@@ -90,10 +100,11 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
   }, []);
 
   async function placeOrder() {
-    if (!item || !pricing || accountPending || (showAccount && !session) || submitting.current) return;
-    submitting.current = true;
+    if (!item || !pricing || accountPending || (showAccount && !session) || submissionState.current !== "idle") return;
+    submissionState.current = "pending";
     setBusy(true);
     setSubmissionError("");
+    let orderSaved = false;
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -125,14 +136,18 @@ export function CheckoutScreen({ initialProductId }: { initialProductId: string 
         setSubmissionError(result.error ?? "Unable to place order.");
         return;
       }
+      orderSaved = true;
+      submissionState.current = "saved";
       // Keep any units added while this order was saving.
       removePurchasedQuantity(item.id, item.quantity);
       router.push(`/confirmation/${encodeURIComponent(result.data.order.id)}`);
     } catch {
       setSubmissionError("We could not verify the result. An order may have been saved. Check your connection before retrying.");
     } finally {
-      submitting.current = false;
-      setBusy(false);
+      if (!orderSaved) {
+        submissionState.current = "idle";
+        setBusy(false);
+      }
     }
   }
 
