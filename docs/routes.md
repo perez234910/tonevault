@@ -11,6 +11,7 @@ Contract for the integrated checkout in PRs #37–#39. “Implemented” describ
 | `POST /api/pricing/quote` | Implemented — Member 4 | `app/api/pricing/quote/route.ts` → `quoteCatalogPricing` | 200 quote; 400 invalid JSON/fields/quantity/option; 404 missing product; 409 unavailable/insufficient stock; 500 JSON `INTERNAL_ERROR` |
 | `GET /api/orders` | Implemented — Member 5 | `app/api/orders/route.ts` → `requireAdmin` | 200 saved orders, including empty; 401 missing/invalid session; 403 authenticated non-admin; 500 configuration/query failure |
 | `GET /api/metrics` | Implemented — Member 5 | `app/api/metrics/route.ts` → `requireAdmin`, `calculateOwnerMetrics` | 200 owner metrics; 401 missing/invalid session; 403 authenticated non-admin; 500 configuration/query failure |
+| `POST /api/products/:id/inspections` | Implemented — Member 4, persists via Member 1 `recordInspection` | `app/api/products/[id]/inspections/route.ts` | 201 saved inspection; 400 invalid body/id; 401 missing session; 403 non-admin or sample preview; 404 missing product; 500 save/confirm failure |
 
 Catalog/Detail/Order functions and validation: `src/lib/catalog/queries.ts`, `src/lib/validators/catalog.ts`. Status mapping: `src/lib/catalog/http.ts`. Pricing uses `src/lib/pricing/rules.ts`, `calculate.ts`, and `catalog.ts`. The quote route returns JSON for unexpected pricing failures. Checkout derives buyer identity from a verified session. Guest orders have a null buyer ID.
 
@@ -151,4 +152,4 @@ Sample mode does not display owner metrics or sample sales figures.
 | `/checkout` | Four-step guest or account checkout |
 | `/confirmation` and `/confirmation/:id` | Order lookup and protected confirmation |
 | `/owner` | Implemented — Member 5; administrator sign-in, saved orders and owner metrics; sample mode displays a read-only notice |
-| `/owner/inspections` and `/owner/inspections/:id` | Finals — Member 2; admin-only inspection list and rubric form. Submission needs the provisional inspection API in issue #50; see [inspection-frontend.md](inspection-frontend.md) |
+| `/owner/inspections` and `/owner/inspections/:id` | Finals — Member 2; admin-only inspection list and rubric form. Live submit requires `TONEVAULT_INSPECTION_API=enabled`; see [inspection-frontend.md](inspection-frontend.md) |

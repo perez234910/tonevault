@@ -33,7 +33,7 @@ The RPC:
 2. Recalculates the condition score from the ratings (Σ rating/4 × weight, `numeric` round half away from zero, min published score 1).
 3. Inserts `inspections` and updates `products.verification_status` / `products.tonevault_score` in one transaction.
 
-Proposed HTTP path remains `POST /api/products/:id/inspections`. After a successful save, revalidate `products` and `product-<id>`.
+Write path is `POST /api/products/:id/inspections` (Member 4, merged). After a successful save it revalidates `products` and `product-<id>`. Production inspector UI still needs `TONEVAULT_INSPECTION_API=enabled` on Vercel.
 
 ## Publication rules (Jack, 30 Nov)
 
