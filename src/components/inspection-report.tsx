@@ -40,9 +40,12 @@ export function InspectionOutcome({ inspection }: { inspection: PublicInspection
       <p className="inspection-score" aria-label={`ToneVault Score ${inspection.published_score} out of 100`}>{inspection.published_score}<small>/ 100</small></p>
       <div className="inspection-facts">
         <VerificationBadge status={inspection.verification_status} />
-        <span>Authenticity: {authenticityLabel(inspection.authenticity)}</span>
+        <span>Authenticity: {inspection.authenticity === "inconclusive" ? "Pending" : authenticityLabel(inspection.authenticity)}</span>
       </div>
     </div>}
+    {!refused && inspection.authenticity === "inconclusive" ? <p className="inspection-notice">
+      <strong>Authenticity pending.</strong> The condition score is published, but the evidence could not confirm the stated make, model or year, so ToneVault has not verified this instrument.
+    </p> : null}
     <p className="mt-4 text-xs text-muted">Inspected {formatInspectionDate(inspection.inspected_at)} · Rubric {inspection.rubric_version}</p>
     {!refused ? <CriterionBreakdown criteria={inspection.criteria} /> : null}
     {inspection.public_notes ? <div className="mt-5">

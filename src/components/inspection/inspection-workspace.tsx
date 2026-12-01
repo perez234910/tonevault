@@ -141,6 +141,7 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
 
   const count = assessedCount(draft);
   const contradicted = draft.authenticity === "contradicted";
+  const inconclusive = draft.authenticity === "inconclusive";
 
   return <div>
     <InstrumentHeader product={product} showRecord={step !== "result"} />
@@ -169,6 +170,7 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
             </div>
             {errors.authenticity ? <p id="authenticity-error" className="field-error">{errors.authenticity}</p> : null}
             {contradicted ? <p className="inspection-notice" data-tone="refused" role="note">Verification will be refused. Ratings are still recorded, but no ToneVault Score is published for this instrument.</p> : null}
+            {inconclusive ? <p className="inspection-notice" role="note">The listing will stay Unverified. Its condition score is published with authenticity pending.</p> : null}
           </fieldset>
         </div>
         <div className="rubric-group">
@@ -230,6 +232,7 @@ export function InspectionWorkspace({ mode, productId, access }: { mode: Inspect
         </div>
       </dl>
       {contradicted ? <p className="inspection-notice" data-tone="refused" role="note">Authenticity is contradicted. Verification will be refused and no ToneVault Score will be published.</p> : null}
+      {inconclusive ? <p className="inspection-notice" role="note">Authenticity is inconclusive. The condition score will be published, but the listing will stay Unverified with authenticity pending.</p> : null}
       {submitError && submitError.kind !== "validation" ? <div role="alert" className="inspection-notice" data-tone="refused">
         <p>{submitError.message}</p>
         {submitError.kind === "unauthenticated" ? <button type="button" className="ui-link mt-2" onClick={() => void access.signOut()}>Sign in again</button> : null}

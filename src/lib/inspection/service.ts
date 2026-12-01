@@ -17,7 +17,7 @@ export type InspectionMode = "live" | "fixture" | "unavailable";
 
 export const FIXTURE_NOTICE = "Results are calculated in this browser for interface testing only. Nothing is saved, and product listings do not change.";
 
-/** PROVISIONAL endpoint (issue #50 §4). Change here once Member 4 confirms the path. */
+/** Inspection endpoint agreed in issue #50 and implemented in #55 (Member 4). */
 export const INSPECTION_ENDPOINT = (productId: string) => `/api/products/${encodeURIComponent(productId)}/inspections`;
 
 export function resolveInspectionMode(env: { preview: boolean; inspectionApi?: string }): InspectionMode {
