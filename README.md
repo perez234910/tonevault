@@ -10,7 +10,7 @@ Proposed five-person course assignments, subject to team review. Real names/rema
 | --- | --- | --- |
 | Member 1 — perez234910 | Foundation / Catalog | Schema, seed, product APIs, Home/Browse, foundations/docs, deployment/admin coordination |
 | Member 2 — shin-ieru | Product Detail / Cart / UX | Detail/gallery/purchase bar, cart state and screen, responsive/accessibility checks |
-| Member 3 — name/handle to confirm | Checkout / Orders | Simulated checkout, confirmation, order APIs and cart handoff |
+| Member 3 — AlcedreiBangcola | Checkout / Orders | Simulated checkout, confirmation, order APIs and cart handoff |
 | Member 4 — jackchengadmu | Revenue / Pricing / inspection scoring | Two agreed server/DB-enforced revenue features, inspection scoring API |
 | Member 5 — monicadaphneng | Owner Dashboard | Saved orders, metrics, owner screen and decisions |
 
