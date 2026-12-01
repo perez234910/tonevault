@@ -89,7 +89,7 @@ Test/typecheck scripts below are delivered in the separate cart-state PR #2 and 
 
 ## Routes and database
 
-[docs/routes.md](docs/routes.md) is the route table and JSON contract; [docs/schema.md](docs/schema.md) is the migration-backed schema. Catalog, orders, pricing quote, owner metrics, and inspection save routes are on `main`. Checkout, confirmation, cart, owner dashboard and inspection UI are implemented. The inspector form stays unavailable in production until `TONEVAULT_INSPECTION_API=enabled` is set on Vercel.
+[docs/routes.md](docs/routes.md) is the implemented/planned route table and JSON contract; [docs/schema.md](docs/schema.md) is the migration-backed schema. The application includes product list and detail APIs, order creation and buyer-scoped order retrieval, protected administrative order and metrics APIs, a public aggregate metrics API, and `POST /api/products/:id/inspections`. Checkout, Confirmation, Owner Dashboard and inspection UI are implemented. Public aggregate metrics do not expose private customer or individual order records; private order and administrative data remain protected by authorization. The inspector form stays unavailable until `TONEVAULT_INSPECTION_API=enabled` is set on the host (Vercel Production) and the app is redeployed.
 
 Browse fetches its own `GET /api/products` JSON in the browser, forwarding the URL filters (brand, price range, verification, condition, search, status, offset). It validates and transforms the response, then renders loading, empty, error and retry states; newer filter changes cancel older requests. Product Detail fetches `GET /api/products/:id` the same way. Home's featured collection and the Detail page's static paths still read the catalog through the server-side `getProducts` action. The order RPC locks inventory, calculates `price × quantity`, inserts `pending`, decrements stock and marks sold at zero. No funds are captured or held.
 
@@ -99,7 +99,7 @@ Architecture: `Browser Browse → own JSON API → catalog validation/queries �
 
 - [Challenge evidence](docs/challenges.md) records visible screenshot facts. Live host: https://tonevault-seven.vercel.app.
 - Import [Postman collection](docs/postman_collection.json), set the actual `baseUrl` and authorized test buyer. Read stock-consuming POST guidance first. Localhost cannot substitute for deployed course evidence.
-- [Business documentation](docs/business.md): GC1 traceability and customer funnel (Member 2, approved 8 November 2026); revenue rules and examples (Member 4) and dashboard metric decisions (Member 5) remain pending in this branch.
+- [Business documentation](docs/business.md): GC1 traceability and customer funnel (Member 2), revenue rules and examples (Member 4), and Owner Dashboard metric definitions, assumptions and limitations (Member 5). The low-stock threshold of 2 remains provisional and requires team confirmation; historical saved platform-revenue figures may undercount because older orders predate the pricing snapshot.
 - [Member 2 handoff](docs/member2-handoff.md) identifies PRs, dependencies and validation limits.
 - [Inspection frontend](docs/inspection-frontend.md) (Finals): inspector screens, the customer inspection report, development-fixture rules and the defense script.
 - [Inspection persistence](docs/member1-inspection-contract.md) (Finals, Member 1): `inspections` table and `record_inspection`. Member 4’s `POST /api/products/:id/inspections` is on `main`.

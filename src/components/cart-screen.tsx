@@ -106,7 +106,7 @@ export function CartScreen() {
             </dl>
             <p className="mt-4 text-xs leading-6 text-muted">Prices and availability must be confirmed at checkout. Nothing has been reserved.</p>
             <Link href="/checkout" aria-describedby="cart-checkout-note" className="ui-button ui-button--primary mt-6 w-full">Continue to checkout</Link>
-            <p id="cart-checkout-note" className="mt-3 text-xs leading-6 text-muted">Review your details in the checkout preview. Ordering and payment remain unavailable.</p>
+            <p id="cart-checkout-note" className="mt-3 text-xs leading-6 text-muted">Checkout saves one instrument per order. Payment is simulated, so no money is charged.</p>
           </aside>
         </div>
       )}

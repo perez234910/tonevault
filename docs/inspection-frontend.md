@@ -29,7 +29,7 @@ The mode is chosen on the server (`src/lib/inspection/mode.ts`). There is no aut
 | --- | --- | --- |
 | `fixture` | Local sample mode only (`TONEVAULT_MOCK_DATA=true` in development) | No sign-in. A dashed "Development fixture" banner on every inspector screen. Results are calculated in the browser by `dev-fixtures.ts`, carry `sample: true`, are **not saved**, and do not change listings. |
 | `live` | `TONEVAULT_INSPECTION_API=enabled` | Supabase sign-in, then a display-only `is_admin()` check. `POST` to `/api/products/:id/inspections` with the bearer token. Responses are validated with Zod; a `sample` result is rejected. |
-| `unavailable` | Everywhere else, including production today | "Inspection service not connected". No form and no submission. |
+| `unavailable` | When `TONEVAULT_INSPECTION_API` is not `enabled` and the app is not in local sample mode. Production stays in this mode only until that Vercel Production environment variable is set and the deployment is redeployed. | "Inspection service not connected". No form and no submission. |
 
 Two sample-mode listings carry fictional inspections so every report state can be reviewed: the ES-335 is inspected at 91, and the PRS is refused. Both are labelled "Fictional sample inspection for local preview".
 

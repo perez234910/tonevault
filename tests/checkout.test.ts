@@ -20,6 +20,9 @@ test("checkout validates shipping, quantity and simulated payment", () => {
   for (const quantity of [0, -3, 1.5, null, undefined]) assert.equal(checkoutOrderSchema.safeParse({ ...input, quantity }).success, false);
   assert.equal(checkoutOrderSchema.safeParse({ ...input, customer: { ...input.customer, email: "invalid" } }).success, false);
   assert.equal(checkoutOrderSchema.safeParse({ ...input, payment_confirmed: false }).success, false);
+  for (const phone of ["-------", "+( ) .-", "12 34 56"]) {
+    assert.equal(checkoutOrderSchema.safeParse({ ...input, customer: { ...input.customer, phone } }).success, false);
+  }
 });
 
 test("checkout uses verified buyer, ignores browser total and maps stock failures", async () => {
@@ -99,4 +102,20 @@ test("guest checkout never accepts a browser buyer ID and only stores a token ha
     assert.equal(saved.ok, true);
     if (saved.ok) assert.equal(saved.data.order.buyer_id, null);
   } finally { globalThis.fetch = original; }
+});
+
+
+test("invalid tinker quantities return a readable error before any database call", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("Validation must run before database access"); };
+  try {
+    for (const quantity of [0, -1, "abc"]) {
+      const result = await placeCheckoutOrder({ ...input, quantity }, null, "a".repeat(64));
+      assert.equal(result.ok, false);
+      if (!result.ok) {
+        assert.equal(result.code, "VALIDATION_ERROR");
+        assert.equal(result.error, "Quantity must be a positive whole number.");
+      }
+    }
+  } finally { globalThis.fetch = originalFetch; }
 });

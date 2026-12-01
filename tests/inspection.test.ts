@@ -89,7 +89,13 @@ test("defense cases: A = 93 supported, B = 45 supported, C = refused with no pub
   assert.equal(c.condition_score, 93);
   assert.equal(c.published_score, null);
   assert.equal(c.verification_status, "Unverified");
-  for (const result of [a, b, c]) assert.equal(result.sample, true);
+  const inconclusive = calculateFixtureInspection(productId, "Fully Verified", submission(CASE_A, "inconclusive"));
+  assert.equal(inconclusive.published_score, 93, "Inconclusive publishes the condition score");
+  assert.equal(inconclusive.verification_status, "Unverified", "Inconclusive is never verified");
+  assert.equal(reportState({ tonevault_score: 93, verification_status: "Unverified", latest_inspection: inconclusive }).kind, "inspected");
+  for (const result of [a, b, c, inconclusive]) assert.equal(result.sample, true);
+  assert.equal(SAMPLE_INSPECTIONS.refused.condition_score, null, "public refused samples hide the condition score");
+  assert.deepEqual(SAMPLE_INSPECTIONS.refused.criteria, [], "public refused samples hide the breakdown");
   assert.deepEqual(a.criteria.find((criterion) => criterion.field === "neck_condition"), { field: "neck_condition", rating: 3, weight: 10, points: 7.5 });
 });
 
